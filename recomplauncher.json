@@ -41,7 +41,7 @@
   "games": [
     {
       "id": "mua1",
-      "name": "Marvel Ultimate Alliance",
+      "name": "Marvel: Ultimate Alliance",
       "args": ["--mua_game=mua1"],
       "title_id": "415607DA",
       "inputs": ["mua1"],
@@ -49,7 +49,7 @@
     },
     {
       "id": "mua2",
-      "name": "Marvel Ultimate Alliance 2",
+      "name": "Marvel: Ultimate Alliance 2",
       "args": ["--mua_game=mua2"],
       "title_id": "4156082F",
       "inputs": ["mua2"],
@@ -57,7 +57,7 @@
     },
     {
       "id": "mua1gold",
-      "name": "Marvel Ultimate Alliance Gold Edition",
+      "name": "Marvel: Ultimate Alliance Gold Edition",
       "args": ["--mua_game=mua1-gold"],
       "title_id": "415607DA",
       "inputs": ["mua1gold"],
