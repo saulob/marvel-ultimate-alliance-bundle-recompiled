@@ -1,0 +1,100 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "repo": "saulob/marvel-ultimate-alliance-bundle-recompiled",
+  "inputs": [
+    {
+      "id": "mua1",
+      "label": "Your Marvel Ultimate Alliance disc image (.iso) for Xbox 360: the original release, Media ID 26848425, not the Gold Edition.",
+      "role": "game",
+      "formats": [{ "type": "file", "extensions": ["iso", "xiso"] }],
+      "check": { "ids": ["415607DA"] },
+      "extract": "xdvdfs",
+      "into": "game/mua1",
+      "contains": ["default.xex"]
+    },
+    {
+      "id": "mua2",
+      "label": "Your Marvel Ultimate Alliance 2 disc image (.iso) for Xbox 360, Media ID 39B3E2C9.",
+      "role": "game",
+      "formats": [{ "type": "file", "extensions": ["iso", "xiso"] }],
+      "check": { "ids": ["4156082F"] },
+      "extract": "xdvdfs",
+      "into": "game/mua2",
+      "contains": ["default.xex"]
+    }
+  ],
+  "start": {
+    "program": ["marvel_ultimate_alliance_bundle.exe", "MarvelUltimateAlliance-x86_64.AppImage"],
+    "args": ["--mua_games_root={install}/game", "--mua_skip_launcher=true"]
+  },
+  "games": [
+    {
+      "id": "mua1",
+      "name": "Marvel Ultimate Alliance",
+      "args": ["--mua_game=mua1"],
+      "title_id": "415607DA",
+      "inputs": ["mua1"],
+      "saves": ["{data}/user_data/mua1"]
+    },
+    {
+      "id": "mua2",
+      "name": "Marvel Ultimate Alliance 2",
+      "args": ["--mua_game=mua2"],
+      "title_id": "4156082F",
+      "inputs": ["mua2"],
+      "saves": ["{data}/user_data/mua2"]
+    }
+  ],
+  "config": [
+    {
+      "id": "main",
+      "format": "toml",
+      "file": [{ "path": "{data}/user_data/settings.toml" }]
+    }
+  ],
+  "settings": [
+    {
+      "id": "fullscreen",
+      "label": "Display Mode",
+      "help": "How the game starts. Borderless Fullscreen fills the monitor. F11 switches while playing.",
+      "choices": [
+        { "label": "Windowed", "set": { "fullscreen": "false" } },
+        { "label": "Borderless Fullscreen", "set": { "fullscreen": "true" } }
+      ],
+      "defaults": { "fullscreen": "false" }
+    },
+    {
+      "id": "resolution_scale",
+      "label": "Render Resolution",
+      "help": "Draws the game at a multiple of its own 720p picture, then scales it to the window. Higher is sharper and costs more GPU time.",
+      "choices": [
+        { "label": "Original", "set": { "resolution_scale": "1" } },
+        { "label": "2x", "set": { "resolution_scale": "2" } },
+        { "label": "3x", "set": { "resolution_scale": "3" } },
+        { "label": "4x", "set": { "resolution_scale": "4" } }
+      ],
+      "defaults": { "resolution_scale": "1" }
+    },
+    {
+      "id": "hd_text",
+      "label": "HD Text",
+      "help": "Marvel Ultimate Alliance only: rebuilds in-game text and controller icons at higher resolution.",
+      "choices": [
+        { "label": "On", "set": { "mua_hd_text": "true" } },
+        { "label": "Off", "set": { "mua_hd_text": "false" } }
+      ],
+      "defaults": { "mua_hd_text": "true" }
+    }
+  ],
+  "folders": {
+    "logs": [{ "path": "{data}/logs" }]
+  },
+  "actions": [
+    { "id": "logs", "label": "Open Logs Folder", "open": "logs" }
+  ],
+  "system": {
+    "windows": { "version": "10" },
+    "linux": { "glibc": "2.31" }
+  }
+}
