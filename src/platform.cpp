@@ -169,8 +169,25 @@ std::filesystem::path ProgramIconFile() {
 
 }  // namespace
 
+bool StartedByRecompLauncher() {
+  const char* launcher = std::getenv("RECOMPLAUNCHER");
+  return launcher && std::string_view(launcher) == "1";
+}
+
 std::filesystem::path PortFolder() {
-#if !defined(_WIN32)
+  // RecompLauncher gives each game one folder for everything it writes, and moves, backs up and keeps it through
+  // updates. Beside the program is {install}/usr/bin when it runs an unpacked AppImage, replaced on every update.
+#if defined(_WIN32)
+  std::wstring data(32768, L'\0');
+  if (const DWORD length = GetEnvironmentVariableW(L"RECOMPLAUNCHER_DATA", data.data(), DWORD(data.size()));
+      length > 0 && length < data.size()) {
+    data.resize(length);
+    return std::filesystem::path(data);
+  }
+#else
+  if (const char* data = std::getenv("RECOMPLAUNCHER_DATA"); data && *data) {
+    return std::filesystem::path(data);
+  }
   // An AppImage runs from a read-only mount that is gone once it exits.
   if (const char* appimage = std::getenv("APPIMAGE"); appimage && *appimage) {
     return std::filesystem::path(appimage).parent_path();
