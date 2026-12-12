@@ -93,7 +93,8 @@ DEFINED_PROGRAMS="$(sed -nE 's/^[[:space:]]*\.program = "([^"]+)",.*/\1/p' "$ROO
 EXPECTED=".DirIcon
 AppRun
 $APP_NAME.png
-$APP_ID.desktop"
+$APP_ID.desktop
+recomplauncher.json"
 for program in "${PROGRAMS[@]}"; do EXPECTED+=$'\n'"usr/bin/$program"; done
 for art in "${HEADER_ART[@]}"; do EXPECTED+=$'\n'"usr/bin/assets/launcher/$art"; done
 EXPECTED+="
@@ -127,7 +128,8 @@ scan_appdir() {  # appdir label [extra_paths...]
       *.xex | *.iso | *.zip | *.wad | *.pak | *.log | *.dmp | *.pdb | *.debug | *.bak | *.tmp | *.sav | *.invalid | \
         *.xsh | *.xpso | *.pyc | *~ | settings.toml.*) problem "forbidden file type: $rel" ;;
     esac
-    case "${base,,}" in
+    # RecompLauncher's manifest, at the AppDir root only, is the one JSON file.
+    [ "$rel" = recomplauncher.json ] || case "${base,,}" in
       *renderdoc* | *vklayer* | *.json | implicit_layer.d | explicit_layer.d) problem "RenderDoc or Vulkan layer file: $rel" ;;
     esac
     [ -L "$item" ] && problem "symbolic link: $rel"
@@ -232,7 +234,7 @@ bash "$ROOT/tools/check-guest-code.sh" "$ROOT" || fail "generated/ is not curren
 
 echo "== Source -> $WORK"
 mkdir -p "$WORK/third_party" "$WORK/tools"
-for f in CMakeLists.txt CMakePresets.json mua1.manifest.toml mua1-gold.manifest.toml mua2.manifest.toml \
+for f in CMakeLists.txt CMakePresets.json mua1.manifest.toml mua1-gold.manifest.toml mua2.manifest.toml recomplauncher.json \
   tools/build-patched-rexruntime.sh tools/check-guest-code.sh; do
   rsync -a "$ROOT/$f" "$WORK/$f"
 done
@@ -311,6 +313,8 @@ CXX_COPYRIGHT=/usr/share/doc/libstdc++6/copyright
 [ -f "$CXX_COPYRIGHT" ] || fail "missing $CXX_COPYRIGHT (the license of the bundled C++ runtime)"
 cp "$CXX_COPYRIGHT" "$DOC/libstdc++-copyright.txt"
 cp "$WORK/packaging/linux/AppRun" "$WORK/packaging/linux/$APP_ID.desktop" "$APPDIR/"
+# RecompLauncher reads the file at the AppImage root (docs: Where the file goes).
+cp "$WORK/recomplauncher.json" "$APPDIR/"
 # The icon is the root file the .desktop names, the .DirIcon file managers show, and the theme the desktop integrates.
 # Each program loads its own 256 px icon as its window icon.
 ICONS="$WORK/packaging/icons"
@@ -328,7 +332,7 @@ cp "$ICONS/app-icon.svg" "$THEME/scalable/apps/$APP_NAME.svg"
 cp "$ICONS/launcher/app-icon-256.png" "$APPDIR/$APP_NAME.png"
 cp "$ICONS/launcher/app-icon-256.png" "$APPDIR/.DirIcon"
 chmod 755 "$APPDIR/AppRun" "${PROGRAMS[@]/#/$APPDIR/usr/bin/}"
-chmod 644 "$APPDIR/"*.desktop "$APPDIR/"*.png "$APPDIR/.DirIcon" "$APPDIR/usr/bin/"*.so \
+chmod 644 "$APPDIR/"*.desktop "$APPDIR/recomplauncher.json" "$APPDIR/"*.png "$APPDIR/.DirIcon" "$APPDIR/usr/bin/"*.so \
   "$APPDIR/usr/bin/$APP_NAME.toml" "$APPDIR/usr/bin/assets/launcher/"*.png "$APPDIR/usr/lib/"* "$DOC/"*
 find "$THEME" -type f -exec chmod 644 {} +
 bash "$PATCHED" --check "$SDK" --staged "$APPDIR/usr/bin" || fail "the AppDir does not hold the patched ReXGlue libraries"
