@@ -338,8 +338,12 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
       SelectWindowSizeForAspect();
     }
     launcher_ = std::make_unique<trg::Launcher>(MakeConfig());
-    updater_ = std::make_unique<trg::update::UpdateController>(MakeUpdateConfig(PortFolder()));
-    updater_->StartCheck();
+    // RecompLauncher installs every release itself: no updater, which would check, clean up its workspaces and
+    // replace files under it.
+    if (!StartedByRecompLauncher()) {
+      updater_ = std::make_unique<trg::update::UpdateController>(MakeUpdateConfig(PortFolder()));
+      updater_->StartCheck();
+    }
     if (WindowFullscreen()) {
       restore_when_windowed_ = true;
       RequestFullscreen(false);
@@ -379,7 +383,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     ImGui::BeginDisabled(starting_);
     const trg::Result result = launcher_->Frame();
     ImGui::EndDisabled();
-    if (result == trg::Result::kNone && !starting_) {
+    if (result == trg::Result::kNone && !starting_ && updater_) {
       HandleUpdateAction(trg::update::DrawUpdateBanner(updater_->snapshot(), launcher_->config().theme, g_fonts,
                                                        kHeaderHeight));
     }
@@ -530,6 +534,9 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
   }
 
   void HandleUpdateAction(trg::update::UpdateUiAction action) {
+    if (!updater_) {
+      return;
+    }
     switch (action) {
       case trg::update::UpdateUiAction::kDownload:
         updater_->StartDownload();
