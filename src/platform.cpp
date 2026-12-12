@@ -170,8 +170,13 @@ std::filesystem::path ProgramIconFile() {
 }  // namespace
 
 bool StartedByRecompLauncher() {
+#if defined(_WIN32)
+  char value[2] = {};
+  return GetEnvironmentVariableA("RECOMPLAUNCHER", value, DWORD(sizeof(value))) == 1 && value[0] == '1';
+#else
   const char* launcher = std::getenv("RECOMPLAUNCHER");
   return launcher && std::string_view(launcher) == "1";
+#endif
 }
 
 std::filesystem::path PortFolder() {
