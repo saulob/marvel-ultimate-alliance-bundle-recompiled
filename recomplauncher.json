@@ -45,7 +45,8 @@
       "args": ["--mua_game=mua1"],
       "title_id": "415607DA",
       "inputs": ["mua1"],
-      "saves": ["{data}/user_data/mua1"]
+      "saves": ["{data}/user_data/mua1"],
+      "opens": "game"
     },
     {
       "id": "mua2",
@@ -53,7 +54,8 @@
       "args": ["--mua_game=mua2"],
       "title_id": "4156082F",
       "inputs": ["mua2"],
-      "saves": ["{data}/user_data/mua2"]
+      "saves": ["{data}/user_data/mua2"],
+      "opens": "game"
     },
     {
       "id": "mua1gold",
@@ -61,7 +63,8 @@
       "args": ["--mua_game=mua1-gold"],
       "title_id": "415607DA",
       "inputs": ["mua1gold"],
-      "saves": ["{data}/user_data/mua1_gold"]
+      "saves": ["{data}/user_data/mua1_gold"],
+      "opens": "game"
     }
   ],
   "config": [
@@ -112,7 +115,18 @@
     { "id": "logs", "label": "Open Logs Folder", "open": "logs" }
   ],
   "system": {
-    "windows": { "version": "10" },
-    "linux": { "glibc": "2.31" }
+    "windows": {
+      "version": "10",
+      "graphics": { "d3d12": "12" },
+      "minimum": { "os": "Windows 10 or 11, 64-bit", "gpu": "A DirectX 12 graphics card" }
+    },
+    "linux": {
+      "glibc": "2.31",
+      "graphics": { "vulkan": "1.0" },
+      "minimum": {
+        "os": "64-bit x86 Linux or a Steam Deck, with glibc 2.31 or newer (Ubuntu 20.04 or later) and an X11 or Wayland desktop",
+        "gpu": "A Vulkan driver"
+      }
+    }
   }
 }
