@@ -11,8 +11,12 @@
 
 namespace mua {
 
-// The folder the player sees the port in: the executable's, or the AppImage's.
+// The folder the player sees the port in: the executable's, or the AppImage's. Under RecompLauncher, the game's data
+// folder it gives (RECOMPLAUNCHER_DATA).
 std::filesystem::path PortFolder();
+
+// RecompLauncher started this program (RECOMPLAUNCHER=1): it installs every release itself.
+bool StartedByRecompLauncher();
 
 // The folder holding this build's programs: the executable's, which inside an AppImage is its read-only mount.
 std::filesystem::path ProgramFolder();

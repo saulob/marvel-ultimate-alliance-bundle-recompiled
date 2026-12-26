@@ -40,7 +40,7 @@ $Utf8NoBom = New-Object System.Text.UTF8Encoding $false
 $BuildFiles = @('marvel_ultimate_alliance_bundle.exe', 'marvel_ultimate_alliance_mua1.exe', 'marvel_ultimate_alliance_mua1_gold.exe',
     'marvel_ultimate_alliance_mua2.exe', 'rexruntime.dll', 'rexgpu-xenos.dll', 'amd_fidelityfx_dx12.dll',
     'mua_dlss_bridge.dll', 'nvngx_dlss.dll', 'marvel_ultimate_alliance.toml')
-$RootFiles = $BuildFiles + @('trg-updater.exe', 'README.txt')
+$RootFiles = $BuildFiles + @('trg-updater.exe', 'README.txt', 'recomplauncher.json')
 $LicenseFiles = @('ReXGlue-LICENSE.txt', 'THIRD-PARTY-LICENSES.txt')
 $DlssLicenseFiles = @('licenses\nvidia-dlss\LICENSE.txt', 'licenses\mua-dlss-bridge\LICENSE.txt')
 $DlssSetup = Join-Path $PSScriptRoot 'setup-dlss-sdk.ps1'
@@ -286,6 +286,8 @@ foreach ($asset in $AssetFiles) {
 }
 $readme = (Get-Content (Join-Path $Packaging 'README.txt') -Raw).Replace('@VERSION@', $Version) -replace "\r?\n", "`r`n"
 [IO.File]::WriteAllText((Join-Path $Stage 'README.txt'), $readme, $Utf8NoBom)
+# RecompLauncher reads the file at the top of the zip (docs: Where the file goes).
+Copy-Item -LiteralPath (Join-Path $Root 'recomplauncher.json') $Stage
 
 # The update helper runs alone from a temporary folder, so it must not need any runtime library from the installation.
 $helperText = $Latin1.GetString([IO.File]::ReadAllBytes((Join-Path $Stage 'trg-updater.exe')))

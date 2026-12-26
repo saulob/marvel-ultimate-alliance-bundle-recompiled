@@ -84,8 +84,9 @@ class MarvelUltimateAllianceApp : public rex::ReXApp {
       rex::cvar::SetFlagFromCommandLine("log_file", mua::Utf8(*inherited));
       mua::InstallCrashReports();
     }
-    // ReXGlue writes its logs beside the executable, which is read-only inside an AppImage.
-    if (InsideAppImage() && rex::cvar::GetFlagByName("log_file").empty()) {
+    // ReXGlue writes its logs beside the executable, which is read-only inside an AppImage and, under RecompLauncher,
+    // not the game's data folder.
+    if (PortFolderIsElsewhere() && rex::cvar::GetFlagByName("log_file").empty()) {
       const std::filesystem::path logs = mua::LogsFolder(port_folder, paths.user_data_root, {}, true);
       if (const std::filesystem::path file = mua::NextLogFile(logs, "marvel_ultimate_alliance"); !file.empty()) {
         rex::cvar::SetFlagByName("log_file", mua::Utf8(file));
@@ -238,7 +239,7 @@ class MarvelUltimateAllianceApp : public rex::ReXApp {
     };
     const std::filesystem::path port_folder = mua::PortFolder();
     const std::filesystem::path logs_dir =
-        mua::LogsFolder(port_folder, defaults.user_data_root, mua::ActiveLogFile(), InsideAppImage());
+        mua::LogsFolder(port_folder, defaults.user_data_root, mua::ActiveLogFile(), PortFolderIsElsewhere());
     mua::LauncherPaths paths{defaults.user_data_root,
                              mua::PlayerSettingsPath(defaults.user_data_root),
                              logs_dir,
@@ -363,7 +364,18 @@ class MarvelUltimateAllianceApp : public rex::ReXApp {
 
   static bool IsLauncher() { return !mua::GetRecompiledImage().game; }
 
-  static bool InsideAppImage() { return mua::PortFolder() != rex::filesystem::GetExecutableFolder(); }
+  static bool InsideAppImage() {
+#if defined(_WIN32)
+    return false;
+#else
+    const char* appimage = std::getenv("APPIMAGE");
+    return appimage && *appimage;
+#endif
+  }
+
+  // The port's folder (PortFolder) is not the program's own: inside an AppImage it is the AppImage's folder, and under
+  // RecompLauncher it is the game's data folder. Logs then go in the port's folder.
+  static bool PortFolderIsElsewhere() { return InsideAppImage() || mua::StartedByRecompLauncher(); }
 
   // What the launcher without graphics shows: the game this start would run.
   mua::GraphicsFallbackInfo DescribeSelectedGame() const {
