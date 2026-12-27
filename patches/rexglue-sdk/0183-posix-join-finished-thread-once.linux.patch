@@ -1,0 +1,70 @@
+A finished thread is joined once. PosixCondition<Thread>::post_execution runs on every satisfied wait and called
+pthread_join each time; a second wait on the same finished thread joined a stale id, which may already belong to another
+running thread, and then never returned. Marvel Ultimate Alliance 2 waits twice on its loading and render threads and
+froze on a black screen after Start, or before the first intro movie. Later ReXGlue versions guard the join the same way.
+Includes a unit test.
+
+diff --git a/src/core/threading_posix.cpp b/src/core/threading_posix.cpp
+index 9cee9eb..927589a 100644
+--- a/src/core/threading_posix.cpp
++++ b/src/core/threading_posix.cpp
+@@ -21,6 +21,7 @@ static_assert(REX_PLATFORM_LINUX || REX_PLATFORM_MAC, "This file is POSIX-only")
+ #include <deque>
+ #include <limits>
+ #include <memory>
++#include <utility>
+ 
+ #include <pthread.h>
+ #include <semaphore.h>
+@@ -1048,7 +1049,9 @@ class PosixCondition<Thread> : public PosixConditionBase {
+   static void* ThreadStartRoutine(void* parameter);
+   inline bool signaled() const override { return signaled_; }
+   inline void post_execution() override {
+-    if (thread_) {
++    // Runs on every satisfied wait, with mutex_ held. A thread can be joined once: a second join would use a stale id,
++    // which may already belong to another running thread and then never returns.
++    if (thread_ && !std::exchange(joined_, true)) {
+       pthread_join(thread_, nullptr);
+     }
+ #if defined(__APPLE__)
+@@ -1061,6 +1064,7 @@ class PosixCondition<Thread> : public PosixConditionBase {
+ #endif
+   }
+   pthread_t thread_;
++  bool joined_ = false;  // Protected by mutex_
+   bool signaled_;
+   int exit_code_;
+   State state_;             // Protected by state_mutex_
+diff --git a/tests/unit/core/wait_multiple_test.cpp b/tests/unit/core/wait_multiple_test.cpp
+index 90b0b72..8733843 100644
+--- a/tests/unit/core/wait_multiple_test.cpp
++++ b/tests/unit/core/wait_multiple_test.cpp
+@@ -16,6 +16,7 @@
+ using namespace std::chrono_literals;
+ using rex::thread::Event;
+ using rex::thread::Semaphore;
++using rex::thread::Wait;
+ using rex::thread::WaitAll;
+ using rex::thread::WaitAny;
+ using rex::thread::WaitHandle;
+@@ -141,3 +142,20 @@ TEST_CASE("rex::thread::WaitAny - ping-pong between two threads does not stall",
+   REQUIRE(bad == 0);
+   REQUIRE(elapsed < 5s);
+ }
++
++TEST_CASE("rex::thread::Wait - a finished thread can be waited on again", "[thread][wait]") {
++  rex::thread::Thread::CreationParameters params;
++  auto finished = rex::thread::Thread::Create(params, [] {});
++  REQUIRE(Wait(finished.get(), false, 5000ms) == WaitResult::kSuccess);
++
++  // A new thread usually gets the id of the one just joined.
++  auto stop = Event::CreateManualResetEvent(false);
++  auto running = rex::thread::Thread::Create(params, [&] { Wait(stop.get(), false, 3000ms); });
++
++  auto start = std::chrono::steady_clock::now();
++  REQUIRE(Wait(finished.get(), false, 5000ms) == WaitResult::kSuccess);
++  auto elapsed = std::chrono::steady_clock::now() - start;
++  stop->Set();
++  REQUIRE(Wait(running.get(), false, 5000ms) == WaitResult::kSuccess);
++  REQUIRE(elapsed < 1000ms);
++}
