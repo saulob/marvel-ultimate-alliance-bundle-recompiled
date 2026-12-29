@@ -16,6 +16,9 @@ mua::AspectRatio ConfiguredAspect() {
 }
 
 mua::WindowSize UpscaledBackBufferFor(mua::WindowSize canvas) {
+  if (REXCVAR_GET(mua_native_1080p)) {
+    return mua::kNative1080p;
+  }
   return mua::UpscaledBackBuffer(canvas, mua::ActiveUpscaler(),
                                  mua::ParseUpscaleQuality(REXCVAR_GET(mua_upscale_quality)));
 }

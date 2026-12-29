@@ -181,6 +181,7 @@ class MarvelUltimateAllianceApp : public rex::ReXApp {
       }
       mua::PrepareLauncherWindow();
     } else {
+      mua::ApplyNative1080p(game_settings_);
       mua::ApplyUpscaler(game_settings_);
       mods_ = mua::mods::ListMods(mua::mods::ModsFolder(mua::PortFolder(), mua::Game(selected)),
                                   game_settings_.Get(mua::mods::kSettingKey));
@@ -288,8 +289,10 @@ class MarvelUltimateAllianceApp : public rex::ReXApp {
     // atlases of whatever font a mod brings.
     if (const auto game = mua::GetRecompiledImage().game) {
       mua::mods::InstallMods(runtime()->file_system(), *game, game_data_root(), mods_cache_, mods_);
-      mua::hd_text::InstallHdText(runtime()->file_system(), *game,
-                                  std::atoi(rex::cvar::GetFlagByName("resolution_scale").c_str()),
+      // 1080p is 1.5x: the 2x atlases.
+      const int text_scale =
+          REXCVAR_GET(mua_native_1080p) ? 2 : std::atoi(rex::cvar::GetFlagByName("resolution_scale").c_str());
+      mua::hd_text::InstallHdText(runtime()->file_system(), *game, text_scale,
                                   mua::hd_text::ParseSetting(rex::cvar::GetFlagByName(mua::hd_text::kSettingKey)));
       mua::mods::StartPlugins({*game, runtime()->virtual_membase(), mua::GetRecompiledImage().info.func_mappings,
                                mods_data_});

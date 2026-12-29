@@ -43,6 +43,8 @@ struct GameDefinition {
   std::string_view scene_profile;
   // The guest size of its 3D scene when that isn't the video mode's, which its own composite scales the scene to.
   WindowSize scene_size = {};
+  // Whether the game draws all of its picture at the size of its back buffer, so a 1920x1080 one is a sharper picture.
+  bool native_1080p = false;
 
   bool HasPage(LauncherPage page) const { return (pages & PageBit(page)) != 0; }
 };

@@ -72,6 +72,9 @@ std::optional<std::string> ShownRenderResolution() {
   if (!REXCVAR_GET(mua_show_render_resolution)) {
     return std::nullopt;
   }
+  if (REXCVAR_GET(mua_native_1080p)) {
+    return mua::SizeText(mua::kNative1080p);
+  }
   const int scale = std::max(1, std::atoi(rex::cvar::GetFlagByName("resolution_scale").c_str()));
   return mua::RenderResolutionText(scale, mua::ParseAspectRatio(rex::cvar::GetFlagByName("mua_aspect_ratio")),
                                    mua::ActiveUpscaler(),

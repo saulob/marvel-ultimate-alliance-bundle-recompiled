@@ -94,6 +94,10 @@ constexpr WindowSize VideoModeSize(AspectRatio aspect) {
   return {CanvasWidth(aspect), kCanvasHeight};
 }
 
+// The back buffer of the Render resolution's 1080p choice, which the title draws itself. Only for the original 16:9
+// picture.
+inline constexpr WindowSize kNative1080p = {1920, 1080};
+
 // The back buffer and display aspect the title builds for an HD video mode, which it sizes for 16:9.
 inline constexpr int kHdBackBufferWidth = 1280;
 inline constexpr int kHdBackBufferHeight = kCanvasHeight;

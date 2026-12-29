@@ -237,6 +237,8 @@ std::string Size(int width, int height) {
   return std::to_string(width) + " \xC3\x97 " + std::to_string(height);
 }
 
+constexpr char kNative1080pOption[] = "1080p";
+
 std::vector<trg::Option> RenderResolutionOptions(AspectRatio aspect) {
   std::vector<trg::Option> options;
   for (int scale = kMinRenderScale; scale <= kMaxRenderScale; ++scale) {
@@ -1027,6 +1029,10 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     }
   }
 
+  bool Native1080pSelected() const {
+    return settings_.GetBool("mua_native_1080p", false) && OffersNative1080p(*Selected().game, SelectedAspectRatio());
+  }
+
   void PageGraphics(trg::Ui& ui) {
     if (const std::optional<int> adapter =
             ResolveGraphicsAdapter(settings_.Get("mua_graphics_adapter"), graphics_adapters_)) {
@@ -1039,11 +1045,10 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
       ui.Combo("Graphics card", "Selects which GPU renders the game and restarts the game window.",
                "mua_graphics_adapter", value.c_str(), adapters);
     }
-    ui.Combo("Render resolution",
-             "Draws the game at a multiple of its own picture, then scales it to the window. Higher is sharper and "
-             "costs more GPU time. Window size is separate.",
-             "resolution_scale", "1", RenderResolutionOptions(SelectedAspectRatio()));
-    if (UpscalingApplies()) {
+    RenderResolutionRow(ui);
+    if (Native1080pSelected()) {
+      ui.Info("Upscaling", "Not used at 1080p, which the game draws itself.");
+    } else if (UpscalingApplies()) {
       UpscalerMask offered = Selected().game->upscalers;
       std::string fsr1_unavailable;
       if ((offered & UpscalerBit(Upscaler::kFsr1)) && !(RuntimeUpscalers() & UpscalerBit(Upscaler::kFsr1))) {
@@ -1132,6 +1137,36 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
                 "Rebuilds in-game text and controller icons at higher resolution. Uses additional memory at higher "
                 "render resolutions.",
                 hd_text::kSettingKey, true);
+    }
+  }
+
+  // The multiples of the game's picture and, between 1x and 2x, 1080p: a setting of its own, as resolution_scale takes
+  // whole numbers.
+  void RenderResolutionRow(trg::Ui& ui) {
+    constexpr char kHelp[] =
+        "Draws the game at a multiple of its own picture, then scales it to the window. Higher is sharper and "
+        "costs more GPU time. Window size is separate.";
+    std::vector<trg::Option> options = RenderResolutionOptions(SelectedAspectRatio());
+    if (!OffersNative1080p(*Selected().game, SelectedAspectRatio())) {
+      ui.Combo("Render resolution", kHelp, "resolution_scale", "1", options);
+      return;
+    }
+    options.insert(options.begin() + 1, {kNative1080pOption, "1.5x - 1920\xC3\x97" "1080 (1080p, native)"});
+    const std::string current =
+        Native1080pSelected() ? kNative1080pOption : std::to_string(settings_.GetInt("resolution_scale", 1));
+    const auto selected = std::ranges::find(options, current, &trg::Option::value);
+    ui.Row("Render resolution", kHelp);
+    if (ImGui::BeginCombo("##render_resolution", (selected == options.end() ? current : selected->label).c_str())) {
+      for (const trg::Option& option : options) {
+        if (ImGui::Selectable(option.label.c_str(), option.value == current) && option.value != current) {
+          const bool native = option.value == kNative1080pOption;
+          settings_.SetBool("mua_native_1080p", native);
+          if (!native) {
+            settings_.Set("resolution_scale", option.value);
+          }
+        }
+      }
+      ImGui::EndCombo();
     }
   }
 
