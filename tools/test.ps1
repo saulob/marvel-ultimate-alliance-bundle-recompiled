@@ -119,7 +119,7 @@ try {
                   'lifecycle', 'log_path', 'multisampling', 'player_names', 'port_version', 'relaunch', 'resolve_order', 'runtime_config',
                   'save_diagnostics', 'sdk_fix', 'shader_storage_repair', 'skip_intro', 'skip_intro_notice', 'sound_stream_ring', 'update', 'update_controller', 'user_data', 'window_host',
                   'window_placement', 'xaudio_barrier', 'xma_packet_continuity', 'd3d12_async_submission', 'd3d12_sampler_memo',
-                  'd3d12_copy_validation', 'achievement_metadata', 'hd_text', 'main_menu', 'main_menu_mua2', 'title_shutdown',
+                  'd3d12_copy_validation', 'achievement_metadata', 'hd_text', 'main_menu', 'main_menu_mua2', 'mods', 'title_shutdown',
                   'upscaling', 'cheat_session', 'dlss_bridge', 'fsr3', 'scene_profile', 'scene_upscaler_math') | ForEach-Object { "mua_$($_)_tests" }
     $runtime = @('active_log_tests', 'filesystem_mapping_tests', 'frame_stats_tests', 'guest_interrupt_lock_tests',
                  'log_filter_tests', 'physical_heap_stress', 'settings_tests', 'shutdown_order_tests',

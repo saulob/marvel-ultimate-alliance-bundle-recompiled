@@ -86,6 +86,7 @@ next to the AppImage, and **Quit** closes it. It does not need zenity or any oth
 | What | Where |
 | --- | --- |
 | Game files | `game` next to the AppImage (`mua1`, `mua1-gold`, `mua2`) |
+| Mods | `mods` next to the AppImage (`mua1`, `mua1-gold`, `mua2`); see [mods.md](mods.md) |
 | Logs | `logs` next to the AppImage (`user_data/logs` if that folder is not writable) |
 | Settings, saves, achievements, shader cache | `user_data` next to the AppImage (`mua1`, `mua1_gold`, `mua2`) |
 

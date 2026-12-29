@@ -45,7 +45,7 @@ New **Cheats** page in the launcher, saved separately for each game, and an in-g
 
 - **Three games in one bundle**: Marvel Ultimate Alliance, Marvel Ultimate Alliance Gold Edition and Marvel Ultimate Alliance 2, each recompiled from its own game code into its own program, chosen from one launcher.
 - **Native static recompilation**: the games' own code, not an emulator. Windows 10/11 x64 (Direct3D 12), plus an experimental Linux x86_64 AppImage (Vulkan) that also runs on Steam Deck.
-- **TRG launcher** with a game selector, a disc image installer per game, and Display, Graphics, Gameplay, Cheats, Achievements, Controls and About pages for the selected game.
+- **TRG launcher** with a game selector, a disc image installer per game, and Display, Graphics, Gameplay, Cheats, Mods, Achievements, Controls and About pages for the selected game.
 - **Launcher updates**: the launcher checks GitHub releases once per start and installs a newer release only when you choose UPDATE NOW. Game files, saves, settings and logs are kept.
 - **Display**: Windowed or Borderless Fullscreen (**F11**), window size, monitor and VSync.
 - **Native aspect ratios**: 16:9, 16:10, 21:9 and 32:9 ultrawide, 4:3 and 5:4. The games render at the chosen shape instead of stretching a 16:9 picture.
@@ -61,6 +61,7 @@ New **Cheats** page in the launcher, saved separately for each game, and an in-g
 - **Xbox controller support** with no setup, and remappable keyboard play.
 - **Skip intro**: start directly at the title screen.
 - **Cheats**: Infinite Health, Infinite Energy and Turbo Attack in all three games, and a Coin Multiplier (2x, 5x or 10x) in Marvel Ultimate Alliance and Gold Edition only. They are off by default and saved per game on the launcher's Cheats page; **F10** opens an in-game menu that changes them for the current session only (it needs a keyboard).
+- **Mods**: install a mod from its ZIP on the launcher's Mods page, turn it on or off, and choose which one wins. The game files are never changed. See [docs/mods.md](docs/mods.md).
 - **In-game frame counter** (**F2**) and optional frame rate or render resolution in the window title.
 - **Diagnostics**: one log per session with the system, settings and frame timing, and a `CRASH REPORT` section after a crash on Windows.
 - **Portable user data**: saves, settings and achievements are in a `user_data` folder beside the program.
@@ -124,6 +125,7 @@ The selector under the header chooses the game, and the pages beside it belong t
 - **Graphics**: Graphics card, Render resolution, Upscaling, Anti-aliasing, Multisampling where it applies, Texture filtering, and HD Text (Marvel Ultimate Alliance and Gold Edition)
 - **Gameplay**: Skip intro, Frame rate, frame rate and render resolution in the title, frame counter, and Player names
 - **Cheats**: Infinite Health, Infinite Energy, Coin Multiplier (Marvel Ultimate Alliance and Gold Edition) and Turbo Attack
+- **Mods**: install from a ZIP, turn on or off, order and remove the selected game's mods
 - **Achievements**: the selected game's unlocked achievements and gamerscore
 - **Controls**: keyboard on or off, every key remappable, and **Keyboard defaults** to restore the standard layout
 - **About**: versions, folders (game files, saves and settings, logs), the settings file, **Detailed logging** and **Open logs folder**
@@ -152,13 +154,13 @@ During gameplay the mouse cursor follows the last input device: mouse activity s
 
 ## Saves, achievements and settings
 
-Each game keeps its saves, profile, achievements and own settings in its folder under `user_data`: `mua1`, `mua1_gold` and `mua2`. Copy the whole program folder to another PC to take them with you. To update by hand, extract the new version over the old folder, or move `user_data` (and `game`) into the new one: deleting the old folder deletes `user_data` with it.
+Each game keeps its saves, profile, achievements and own settings in its folder under `user_data`: `mua1`, `mua1_gold` and `mua2`. Copy the whole program folder to another PC to take them with you. To update by hand, extract the new version over the old folder, or move `user_data` (and `game` and `mods`) into the new one: deleting the old folder deletes `user_data` with it.
 
 Achievements are unlocked offline and kept on this PC: 46 in Marvel Ultimate Alliance, 58 in Gold Edition and 50 in Marvel Ultimate Alliance 2.
 
 ## Updates
 
-The launcher checks the latest GitHub release once per start. A newer release shows a banner in the header; nothing is installed until **UPDATE NOW** has downloaded and verified the package and **RESTART TO UPDATE** is pressed. On Windows the update is `MarvelUltimateAlliance-v<version>-windows-x64.zip`: its SHA-256 must match the release's checksum before anything is unpacked, and `trg-updater.exe` replaces the launcher, the three game programs, the runtime and the other bundle files together, backs up what it replaces, rolls back on any failure and restarts the launcher. On Linux the AppImage downloads `MarvelUltimateAlliance-v<version>-x86_64.AppImage`, checks it the same way, replaces itself and starts the new AppImage. `game`, `user_data`, saves, settings and logs are never replaced.
+The launcher checks the latest GitHub release once per start. A newer release shows a banner in the header; nothing is installed until **UPDATE NOW** has downloaded and verified the package and **RESTART TO UPDATE** is pressed. On Windows the update is `MarvelUltimateAlliance-v<version>-windows-x64.zip`: its SHA-256 must match the release's checksum before anything is unpacked, and `trg-updater.exe` replaces the launcher, the three game programs, the runtime and the other bundle files together, backs up what it replaces, rolls back on any failure and restarts the launcher. On Linux the AppImage downloads `MarvelUltimateAlliance-v<version>-x86_64.AppImage`, checks it the same way, replaces itself and starts the new AppImage. `game`, `mods`, `user_data`, saves, settings and logs are never replaced.
 
 ## Checksums and security
 

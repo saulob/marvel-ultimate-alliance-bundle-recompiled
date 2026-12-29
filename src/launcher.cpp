@@ -12,7 +12,9 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -52,6 +54,7 @@
 #include "launcher_quit.h"
 #include "launcher_shortcuts.h"
 #include "log_filter.h"
+#include "mods.h"
 #include "platform.h"
 #include "player_names.h"
 #include "port_version.h"
@@ -354,6 +357,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
       return;
     }
     PollInstall();
+    PollModInstall();
     PollUpdate();
     TrackPlacement();
     if (!nav_taken_) {
@@ -416,7 +420,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
 
   // Every PLAY (mouse, Enter, Xbox Start) ends here. The one save happens here; StartGame never saves.
   void RequestPlay() {
-    if (starting_ || install_.running()) {
+    if (starting_ || Installing()) {
       return;
     }
     library_.RefreshFiles(selected_);
@@ -518,7 +522,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
 
   // The same Save the Play button runs, so the player's choices survive the restart.
   bool SaveBeforeUpdateRestart() {
-    if (install_.running() || starting_) {
+    if (Installing() || starting_) {
       launcher_->SetStatus("Wait for the current install to finish.", 5.0);
       return false;
     }
@@ -661,18 +665,21 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     return paths_.runtime_blocker ? paths_.runtime_blocker(*Selected().game) : std::string();
   }
 
+  bool Installing() const { return install_.running() || mod_install_.running(); }
+
   bool GameReady() const { return CanPlay(Selected(), RuntimeBlocker()); }
 
   void SelectGame(GameId game) {
     if (game == selected_) {
       return;
     }
-    if (install_.running()) {
+    if (Installing()) {
       launcher_->SetStatus("Wait for the install to finish.", 4.0);
       return;
     }
     install_failure_.clear();
     install_failure_text_.clear();
+    mod_install_failure_.clear();
     selected_ = game;
     launcher_->config().theme = LauncherTheme(game);
     launcher_->config().branding.background = MakeHeaderPainter(game);
@@ -742,6 +749,8 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
          PageShown(LauncherPage::kGameplay)},
         {"Cheats", "Optional gameplay modifiers for this game.",
          [this](trg::Ui& ui) { PageCheats(ui); }, {}, PageShown(LauncherPage::kCheats)},
+        {"Mods", "Change the game without touching its files.", [this](trg::Ui& ui) { PageMods(ui); }, {},
+         PageShown(LauncherPage::kMods)},
         {"Achievements", "Your achievements on this PC.", [this](trg::Ui& ui) { PageAchievements(ui); }, {},
          PageShown(LauncherPage::kAchievements)},
         {"Controls", "Controller and keyboard.", [](trg::Ui& ui) { PageControls(ui); }, {},
@@ -750,7 +759,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
          [this](trg::Ui& ui) { PageAbout(ui); }, {}, PageShown(LauncherPage::kAbout)},
     };
     c.can_play = [this] {
-      if (install_.running()) {
+      if (Installing()) {
         return trg::PlayCheck{false, "Wait for the install to finish.", 0};
       }
       if (GameReady()) {
@@ -1195,6 +1204,200 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
               {{"0", "Off"}, {"1", "On"}}, 2);
   }
 
+  std::filesystem::path ModsFolder() const { return mods::ModsFolder(PortFolder(), *Selected().game); }
+
+  // Lists the mods again when the player changed the folder, the game or the setting.
+  void RefreshMods() {
+    const std::filesystem::path folder = ModsFolder();
+    const std::string setting = settings_.Get(mods::kSettingKey);
+    std::error_code ec;
+    const auto changed = std::filesystem::last_write_time(folder, ec);
+    if (mods_listed_ && folder == mods_folder_ && setting == mods_setting_ && changed == mods_changed_) {
+      return;
+    }
+    mods_ = mods::ListMods(folder, setting);
+    mod_help_.clear();
+    for (const mods::Mod& mod : mods_) {
+      mod_help_.push_back(ModHelp(mod));
+    }
+    mods_listed_ = true;
+    mods_folder_ = folder;
+    mods_setting_ = setting;
+    mods_changed_ = changed;
+  }
+
+  void SaveModChoices() { settings_.Set(mods::kSettingKey, mods::FormatChoices(std::span<const mods::Mod>(mods_))); }
+
+  void SetModOn(const std::string& id, bool on) {
+    for (mods::Mod& mod : mods_) {
+      if (mod.id == id) {
+        mod.enabled = on;
+      }
+    }
+    SaveModChoices();
+  }
+
+  void PageMods(trg::Ui& ui) {
+    RefreshMods();
+    if (!ui.TaskProgress(mod_install_) && ui.AccentButton("Install mod from ZIP...")) {
+      BrowseAndInstallMod();
+    }
+    if (!mod_install_failure_.empty()) {
+      DrawFailure(ui, "The mod was not installed", mod_install_failure_);
+    }
+    if (ui.ButtonRow("Mods folder", "You can also put a mod here yourself: one folder for each mod.",
+                     "Open mods folder")) {
+      std::error_code ec;
+      std::filesystem::create_directories(ModsFolder(), ec);
+      trg::OpenInFileManager(Utf8(ModsFolder()));
+    }
+    ui.EndRows();
+    ui.Heading("Installed");
+    if (mods_.empty()) {
+      ui.Paragraph("No mods for this game yet.");
+      return;
+    }
+    if (mods_.size() > 1) {
+      ui.Help("When two mods change the same file, the higher one in this list wins.");
+    }
+    ImGui::BeginDisabled(mod_install_.running());
+    for (size_t i = 0; i < mods_.size(); ++i) {
+      if (ModRow(ui, i)) {
+        break;  // the list changed
+      }
+    }
+    ImGui::EndDisabled();
+    ui.EndRows();
+  }
+
+  static std::string ModHelp(const mods::Mod& mod) {
+    std::string help;
+    const auto add = [&](const std::string& text) { help += (help.empty() ? "" : " \xC2\xB7 ") + text; };
+    if (!mod.version.empty()) {
+      add(mod.version);
+    }
+    if (!mod.author.empty()) {
+      add("by " + mod.author);
+    }
+    if (mod.files > 0) {
+      add(std::to_string(mod.files) + (mod.files == 1 ? " file" : " files"));
+    }
+    if (mod.has_plugins) {
+      add(mods::PluginsOf(mod).empty() ? "not for this system" : "runs its own code");
+    }
+    if (!mod.description.empty()) {
+      help += "\n" + mod.description;
+    }
+    return help.empty() ? "This folder holds no files the game uses." : help;
+  }
+
+  // Whether the list changed.
+  bool ModRow(trg::Ui& ui, size_t index) {
+    const mods::Mod& mod = mods_[index];
+    const std::string id = mod.id;
+    ui.Row(mod.name.c_str(), mod_help_[index].c_str());
+    ImGui::PushID(id.c_str());
+    if (const int choice = ui.Segmented("on", {"Off", "On"}, mod.enabled ? 1 : 0); choice >= 0) {
+      if (choice == 1 && mod.has_plugins) {
+        launcher_->ShowPrompt(
+            {mod.name + " runs its own code",
+             {"This mod is a program that runs inside the game with the same access to your PC as any other program. "
+              "Turn it on only if you trust where you got it."},
+             "",
+             {{"Turn on", true, false, [this, id] { SetModOn(id, true); }}, {"Cancel", false, false, {}}}});
+      } else {
+        SetModOn(id, choice == 1);
+      }
+    }
+    const float gap = 6.0f * ui.scale();
+    const float width = (ImGui::GetContentRegionAvail().x - 2.0f * gap) / 3.0f;
+    size_t swap_with = index;
+    ImGui::BeginDisabled(index == 0);
+    if (ImGui::Button("Up", ImVec2(width, 0))) {
+      swap_with = index - 1;
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine(0, gap);
+    ImGui::BeginDisabled(index + 1 == mods_.size());
+    if (ImGui::Button("Down", ImVec2(width, 0))) {
+      swap_with = index + 1;
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine(0, gap);
+    if (ImGui::Button("Remove", ImVec2(width, 0))) {
+      launcher_->ShowPrompt({"Remove " + mod.name + "?",
+                             {"This deletes the mod's folder. The game's own files and your saves stay as they are."},
+                             "",
+                             {{"Remove", true, false, [this, id] { RemoveMod(id); }}, {"Cancel", false, false, {}}}});
+    }
+    ImGui::PopID();
+    if (swap_with == index) {
+      return false;
+    }
+    std::swap(mods_[index], mods_[swap_with]);
+    SaveModChoices();
+    return true;
+  }
+
+  void RemoveMod(const std::string& id) {
+    const auto mod = std::ranges::find(mods_, id, &mods::Mod::id);
+    if (mod == mods_.end()) {
+      return;
+    }
+    const std::string name = mod->name;
+    const std::string error = mods::Remove(*mod, ModsFolder());
+    REXLOG_INFO("Mods: {} removed{}", name, error.empty() ? "" : ": " + error);
+    launcher_->SetStatus(error.empty() ? name + " removed." : error, 6.0);
+    mods_listed_ = false;
+  }
+
+  void BrowseAndInstallMod() {
+    PollModInstall();
+    if (Installing()) {
+      return;
+    }
+    const GameDefinition& game = *Selected().game;
+    const std::string picked =
+        trg::BrowseForFile(std::format("Select a mod for {}", game.display_name), {{"Mod", "*.zip"}});
+    if (picked.empty()) {
+      return;
+    }
+    mod_install_failure_.clear();
+    mod_outcome_ = std::make_shared<mods::InstallResult>();
+    mod_install_.Start("Installing mod...", [outcome = mod_outcome_, zip = PathFromUtf8(picked), folder = ModsFolder(),
+                                             &game](trg::Task& task) {
+      mods::InstallProgress progress;
+      progress.report = [&task](uint64_t done, uint64_t total) { task.Progress((long long)done, (long long)total); };
+      progress.cancelled = [&task] { return task.cancelled(); };
+      *outcome = mods::InstallFromZip(zip, folder, game, progress);
+      return outcome->error;
+    });
+  }
+
+  void PollModInstall() {
+    const trg::Task::State state = mod_install_.Finish();
+    if (state == trg::Task::State::kIdle) {
+      return;
+    }
+    const std::shared_ptr<mods::InstallResult> outcome = std::move(mod_outcome_);
+    mods_listed_ = false;
+    if (!outcome || state == trg::Task::State::kCancelled) {
+      return;
+    }
+    if (!outcome->ok()) {
+      REXLOG_WARN("Mods: install failed: {}", outcome->error);
+      mod_install_failure_ = outcome->error;
+      return;
+    }
+    REXLOG_INFO("Mods: {} {}", outcome->name, outcome->replaced ? "updated" : "installed");
+    RefreshMods();
+    const auto mod = std::ranges::find(mods_, outcome->id, &mods::Mod::id);
+    const bool on = mod != mods_.end() && mod->enabled;
+    launcher_->SetStatus(outcome->name + (outcome->replaced ? " updated" : " installed") +
+                             (on ? "." : ". Turn it on in the list to use it."),
+                         6.0);
+  }
+
   void PageAchievements(trg::Ui& ui) {
     if (Selected().check.state != GameFileState::kValid) {
       ui.Paragraph("Install the game files to see its achievements.");
@@ -1341,6 +1544,15 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
   std::shared_ptr<InstallOutcome> outcome_;
   std::string install_failure_;
   std::string install_failure_text_;
+  trg::Task mod_install_;
+  std::shared_ptr<mods::InstallResult> mod_outcome_;
+  std::string mod_install_failure_;
+  std::vector<mods::Mod> mods_;
+  std::vector<std::string> mod_help_;  // one for each of mods_
+  bool mods_listed_ = false;
+  std::filesystem::path mods_folder_;
+  std::string mods_setting_;
+  std::filesystem::file_time_type mods_changed_;
   std::vector<MonitorInfo> monitors_;
   std::vector<GraphicsAdapter> graphics_adapters_;
   std::string host_render_targets_adapter_;

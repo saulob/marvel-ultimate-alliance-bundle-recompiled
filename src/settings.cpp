@@ -108,6 +108,8 @@ REXCVAR_DEFINE_INT32(mua_cheat_coin_multiplier, 0, "Marvel Ultimate Alliance",
 REXCVAR_DEFINE_INT32(mua_turbo_attack, 0, "Marvel Ultimate Alliance",
                      "Repeats the basic attack while the attack button stays held: 0 (off), 1 (on)")
     .range(0, 4);
+REXCVAR_DEFINE_STRING(mua_mods, "", "Marvel Ultimate Alliance",
+                      "The player's mods from highest to lowest priority, + for on and - for off: +One/-Two");
 
 namespace mua {
 namespace {
@@ -144,6 +146,7 @@ std::vector<std::string> GameSettingKeys() {
       "mua_cheat_energy",
       "mua_cheat_coin_multiplier",
       "mua_turbo_attack",
+      "mua_mods",
   };
   for (const KeyboardAction& action : kKeyboardActions) {
     keys.emplace_back(action.key);
@@ -159,7 +162,7 @@ const std::vector<std::string> kGameSettingKeys = GameSettingKeys();
 constexpr std::string_view kGameScopedKeys[] = {"mua_skip_intro",   "mua_frame_rate",      "mua_aspect_ratio",
                                                  "mua_upscaler",     "mua_upscale_quality", "mua_fsr3_sharpness",
                                                  "mua_cheat_health", "mua_cheat_energy",    "mua_cheat_coin_multiplier",
-                                                 "mua_turbo_attack"};
+                                                 "mua_turbo_attack", "mua_mods"};
 
 bool IsGameKey(std::string_view key) {
   return std::ranges::find(kGameScopedKeys, key) != std::end(kGameScopedKeys);

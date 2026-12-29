@@ -13,7 +13,8 @@ constexpr PageMask kInstallPages = PageBit(LauncherPage::kPlay) | PageBit(Launch
 
 constexpr PageMask kPlayablePages = kInstallPages | PageBit(LauncherPage::kDisplay) |
                                     PageBit(LauncherPage::kGraphics) | PageBit(LauncherPage::kGameplay) |
-                                    PageBit(LauncherPage::kAchievements) | PageBit(LauncherPage::kControls);
+                                    PageBit(LauncherPage::kMods) | PageBit(LauncherPage::kAchievements) |
+                                    PageBit(LauncherPage::kControls);
 
 constexpr PageMask kCheatPages = kPlayablePages | PageBit(LauncherPage::kCheats);
 

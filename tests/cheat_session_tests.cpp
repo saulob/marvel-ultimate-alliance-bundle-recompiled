@@ -144,7 +144,8 @@ void TestGuestAddresses() {
 
 void TestLauncherPage() {
   const std::string definition = ReadSource("game_definition.h");
-  CHECK(Has(definition, "kPlay, kDisplay, kGraphics, kGameplay, kCheats, kAchievements, kControls, kAbout"));
+  CHECK(Has(definition, "kPlay, kDisplay, kGraphics, kGameplay, kCheats, kMods, kAchievements, kControls, "
+                        "kAbout"));
 
   const std::string games = ReadSource("game_definition.cpp");
   CHECK(Has(games, "kCheatPages = kPlayablePages | PageBit(LauncherPage::kCheats)"));

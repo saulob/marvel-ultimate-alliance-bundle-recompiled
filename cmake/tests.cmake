@@ -152,6 +152,10 @@ mua_add_test(achievement_metadata_tests headless
     DEFINES MUA_GENERATED_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/generated")
 mua_add_test(shader_storage_repair_tests headless SOURCES src/shader_storage_repair.cpp)
 mua_add_test(hd_text_tests headless SOURCES ${MUA_HD_TEXT_SOURCES})
+mua_add_test(mods_tests headless
+    SOURCES src/game_definition.cpp src/game_profile.cpp src/mod_archive.cpp src/mods.cpp src/updater/update_paths.cpp
+            src/updater/update_zip.cpp src/zip_overlay.cpp src/updater/third_party/miniz/miniz.c
+    LIBS shell32)
 mua_add_test(resolve_order_tests headless DEFINES MUA_SDK_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/out/rexglue-sdk-src")
 mua_add_test(audio_pcm_firewall_tests headless)
 mua_add_test(xaudio_barrier_tests headless)

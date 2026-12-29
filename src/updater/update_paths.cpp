@@ -194,9 +194,9 @@ bool IsSafeRelativePath(std::string_view path, std::string* reason) {
 }
 
 bool IsProtectedRelativePath(std::string_view normalized_path) {
-  static const std::array<const char*, 14> kProtectedNames = {
+  static const std::array<const char*, 15> kProtectedNames = {
       "game", "user_data", "user_data.migrating", "logs", "cache", "content", "save", "saves", "dlc",
-      "settings.toml", "settings.toml.bak", "game_settings.toml", "415607da", "4156082f"};
+      "mods", "settings.toml", "settings.toml.bak", "game_settings.toml", "415607da", "4156082f"};
   static const std::array<const char*, 18> kProtectedExtensions = {
       ".xex", ".xsh", ".xpso", ".sav", ".log",  ".dmp", ".pdb", ".ilk", ".obj",
       ".bak", ".tmp", ".zip",  ".iso", ".appimage", ".7z", ".rar", ".tar", ".gz"};

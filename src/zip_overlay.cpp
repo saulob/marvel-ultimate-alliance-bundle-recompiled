@@ -3,11 +3,14 @@
 #include <algorithm>
 #include <cstring>
 #include <limits>
+#include <utility>
 
 #include "updater/third_party/miniz/miniz.h"
 
 namespace mua::zip {
 namespace {
+
+constexpr uint64_t kMaxArchiveSize = std::numeric_limits<uint32_t>::max();
 
 uint16_t Get16(const uint8_t* p) {
   return uint16_t(p[0] | (p[1] << 8));
@@ -181,74 +184,134 @@ std::optional<std::vector<uint8_t>> ReadEntry(const ReadAt& read, const CentralE
   return data;
 }
 
-std::optional<Overlay> BuildOverlay(const Directory& directory, const std::vector<Replacement>& replacements) {
-  if (directory.end.size() < kEndOfCentralDirectorySize) {
-    return std::nullopt;
+std::string FoldedName(std::string_view name) {
+  std::string folded(name);
+  std::transform(folded.begin(), folded.end(), folded.begin(), FoldName);
+  return folded;
+}
+
+PackedData Pack(std::vector<uint8_t> data, bool deflate) {
+  PackedData packed;
+  packed.crc = Crc32(data);
+  packed.size = uint32_t(data.size());
+  if (deflate && !data.empty()) {
+    // Level 1, raw deflate: this runs while the player waits for the game.
+    const int flags = int(tdefl_create_comp_flags_from_zip_params(1, -MZ_DEFAULT_WINDOW_BITS, MZ_DEFAULT_STRATEGY));
+    size_t size = 0;
+    if (void* compressed = tdefl_compress_mem_to_heap(data.data(), data.size(), &size, flags)) {
+      if (size < data.size()) {
+        const auto* bytes = static_cast<const uint8_t*>(compressed);
+        packed.method = 8;
+        packed.data.assign(bytes, bytes + size);
+      }
+      mz_free(compressed);
+    }
   }
-  struct Placed {
-    size_t entry;
-    uint32_t local_offset;
-    uint32_t crc;
-    uint32_t size;
-  };
-  std::vector<Placed> placed;
+  if (packed.method == 0) {
+    packed.data = std::move(data);
+  }
+  return packed;
+}
+
+OverlayWriter::OverlayWriter(const Directory& directory, Sink sink)
+    : directory_(directory), sink_(std::move(sink)), central_(directory.central) {
+  for (const CentralEntry& entry : directory.entries) {
+    entries_.emplace(FoldedName(entry.name), &entry);
+  }
+}
+
+bool OverlayWriter::Write(std::span<const uint8_t> bytes) {
+  if (!sink_(bytes)) {
+    return false;
+  }
+  tail_size_ += bytes.size();
+  return true;
+}
+
+bool OverlayWriter::Put(std::string_view name, const PackedData& packed) {
+  const uint64_t local_offset = directory_.central_offset + tail_size_;
+  if (name.empty() || name.size() > 0xFFFF || local_offset + packed.data.size() > kMaxArchiveSize ||
+      !placed_.insert(FoldedName(name)).second) {
+    return false;
+  }
+  const auto found = entries_.find(FoldedName(name));
+  size_t record_offset = 0;
+  std::string stored_name(name);
+  if (found != entries_.end()) {
+    record_offset = found->second->record_offset;
+    stored_name = found->second->name;
+  } else {
+    if (directory_.entries.size() + added_ >= 0xFFFF) {
+      return false;
+    }
+    record_offset = central_.size();
+    std::vector<uint8_t> record(kCentralHeaderSize);
+    Put32(record.data(), kCentralHeaderSignature);
+    Put16(record.data() + 4, 20);
+    Put16(record.data() + 6, 20);
+    Put16(record.data() + 14, 0x21);  // 1 January 1980, the format's first day
+    Put16(record.data() + 28, uint16_t(stored_name.size()));
+    central_.insert(central_.end(), record.begin(), record.end());
+    central_.insert(central_.end(), stored_name.begin(), stored_name.end());
+    ++added_;
+  }
+  uint8_t* record = central_.data() + record_offset;
+  Put16(record + 8, 0);
+  Put16(record + 10, packed.method);
+  Put32(record + 16, packed.crc);
+  Put32(record + 20, uint32_t(packed.data.size()));
+  Put32(record + 24, packed.size);
+  Put32(record + 42, uint32_t(local_offset));
+
+  // Local header: the central record's version and timestamps, no data descriptor and no extra field.
+  std::vector<uint8_t> header;
+  Append32(header, kLocalHeaderSignature);
+  Append16(header, Get16(record + 6));
+  Append16(header, 0);
+  Append16(header, packed.method);
+  Append16(header, Get16(record + 12));
+  Append16(header, Get16(record + 14));
+  Append32(header, packed.crc);
+  Append32(header, uint32_t(packed.data.size()));
+  Append32(header, packed.size);
+  Append16(header, uint16_t(stored_name.size()));
+  Append16(header, 0);
+  header.insert(header.end(), stored_name.begin(), stored_name.end());
+  return Write(header) && Write(packed.data);
+}
+
+bool OverlayWriter::Finish() {
+  const uint64_t central_offset = directory_.central_offset + tail_size_;
+  if (directory_.end.size() < kEndOfCentralDirectorySize ||
+      central_offset + central_.size() + directory_.end.size() > kMaxArchiveSize) {
+    return false;
+  }
+  std::vector<uint8_t> end = directory_.end;
+  const uint16_t count = uint16_t(directory_.entries.size() + added_);
+  Put16(end.data() + 8, count);
+  Put16(end.data() + 10, count);
+  Put32(end.data() + 12, uint32_t(central_.size()));
+  Put32(end.data() + 16, uint32_t(central_offset));
+  return Write(central_) && Write(end);
+}
+
+std::optional<Overlay> BuildOverlay(const Directory& directory, const std::vector<Replacement>& replacements) {
   Overlay overlay;
   overlay.prefix_size = directory.central_offset;
-  constexpr uint64_t kLimit = std::numeric_limits<uint32_t>::max();
+  OverlayWriter writer(directory, [&](std::span<const uint8_t> bytes) {
+    overlay.tail.insert(overlay.tail.end(), bytes.begin(), bytes.end());
+    return true;
+  });
   for (const Replacement& replacement : replacements) {
-    const auto it = std::find_if(directory.entries.begin(), directory.entries.end(),
-                                 [&](const CentralEntry& entry) { return SameName(entry.name, replacement.name); });
-    if (it == directory.entries.end()) {
+    if (replacement.data.size() > kMaxArchiveSize || !Find(directory, replacement.name) ||
+        !writer.Put(replacement.name, Pack(replacement.data, false))) {
       return std::nullopt;
     }
-    const size_t index = size_t(it - directory.entries.begin());
-    if (std::any_of(placed.begin(), placed.end(), [&](const Placed& p) { return p.entry == index; })) {
-      return std::nullopt;
-    }
-    const uint64_t local_offset = overlay.prefix_size + overlay.tail.size();
-    if (local_offset > kLimit || replacement.data.size() > kLimit) {
-      return std::nullopt;
-    }
-    const uint8_t* record = directory.central.data() + it->record_offset;
-    const uint32_t crc = Crc32(replacement.data);
-    const uint32_t size = uint32_t(replacement.data.size());
-    // Local header: the central record's version and timestamps, stored data, no data descriptor and no extra field.
-    Append32(overlay.tail, kLocalHeaderSignature);
-    Append16(overlay.tail, Get16(record + 6));
-    Append16(overlay.tail, 0);
-    Append16(overlay.tail, 0);
-    Append16(overlay.tail, Get16(record + 12));
-    Append16(overlay.tail, Get16(record + 14));
-    Append32(overlay.tail, crc);
-    Append32(overlay.tail, size);
-    Append32(overlay.tail, size);
-    Append16(overlay.tail, uint16_t(it->name.size()));
-    Append16(overlay.tail, 0);
-    overlay.tail.insert(overlay.tail.end(), it->name.begin(), it->name.end());
-    overlay.tail.insert(overlay.tail.end(), replacement.data.begin(), replacement.data.end());
-    placed.push_back({index, uint32_t(local_offset), crc, size});
   }
-
-  const uint64_t central_offset = overlay.prefix_size + overlay.tail.size();
-  if (central_offset + directory.central.size() + directory.end.size() > kLimit) {
+  if (!writer.Finish()) {
     return std::nullopt;
   }
-  const size_t central_start = overlay.tail.size();
-  overlay.tail.insert(overlay.tail.end(), directory.central.begin(), directory.central.end());
-  for (const Placed& p : placed) {
-    uint8_t* record = overlay.tail.data() + central_start + directory.entries[p.entry].record_offset;
-    Put16(record + 8, 0);
-    Put16(record + 10, 0);
-    Put32(record + 16, p.crc);
-    Put32(record + 20, p.size);
-    Put32(record + 24, p.size);
-    Put32(record + 42, p.local_offset);
-  }
-  const size_t end_start = overlay.tail.size();
-  overlay.tail.insert(overlay.tail.end(), directory.end.begin(), directory.end.end());
-  Put32(overlay.tail.data() + end_start + 12, uint32_t(directory.central.size()));
-  Put32(overlay.tail.data() + end_start + 16, uint32_t(central_offset));
-  overlay.replaced = placed.size();
+  overlay.replaced = replacements.size();
   return overlay;
 }
 
