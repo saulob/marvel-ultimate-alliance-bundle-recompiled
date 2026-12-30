@@ -51,6 +51,7 @@
 #include "launcher_header_art.h"
 #include "launcher_quit.h"
 #include "launcher_shortcuts.h"
+#include "linux_tools.h"
 #include "log_filter.h"
 #include "platform.h"
 #include "player_names.h"
@@ -887,6 +888,9 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
               "mua_show_render_resolution", false, "Off", "On");
     ui.Toggle("Frame counter", "Shows the game's frame rate in the corner. F2 toggles it while playing.",
               "mua_show_frame_counter", false, "Hidden", "Shown");
+#if defined(__linux__)
+    LinuxToolRows(ui);
+#endif
     if (ui.Section("Player names", true)) {
       ui.Help(kPlayerNamesHelp);
       for (const PlayerNameSetting& player : kPlayerNames) {
@@ -894,6 +898,21 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
       }
     }
   }
+
+#if defined(__linux__)
+  static void LinuxToolRows(trg::Ui& ui) {
+    const auto row = [&ui](const char* label, const char* help, const char* missing, const char* key, bool installed) {
+      ImGui::BeginDisabled(!installed);
+      ui.Toggle(label, installed ? help : missing, key, false, "Off", "On");
+      ImGui::EndDisabled();
+    };
+    row("GameMode", "Asks Feral GameMode for your system's performance settings while the game runs.",
+        "Unavailable: install gamemode from your distribution to use it.", kGameModeSetting, GameModeInstalled());
+    row("MangoHud",
+        "Shows the MangoHud overlay in the game, with your own MangoHud settings. Right Shift+F12 shows or hides it.",
+        "Unavailable: install mangohud from your distribution to use it.", kMangoHudSetting, MangoHudInstalled());
+  }
+#endif
 
   static void PlayerNameRow(trg::Ui& ui, const PlayerNameSetting& player) {
     static std::map<std::string, PlayerNameResult> blocked;

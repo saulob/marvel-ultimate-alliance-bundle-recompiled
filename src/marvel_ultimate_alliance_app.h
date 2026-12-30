@@ -43,6 +43,7 @@
 #include "hd_text_vfs.h"
 #include "input_summary.h"
 #include "launcher.h"
+#include "linux_tools.h"
 #include "log_filter.h"
 #include "log_path.h"
 #include "modal_dialog.h"
@@ -131,6 +132,11 @@ class MarvelUltimateAllianceApp : public rex::ReXApp {
     if (image.game && !image.available) {
       REXLOG_WARN("Recompiled game code is not part of this build");
     }
+#if defined(__linux__)
+    if (image.game) {  // not the launcher
+      mua::ApplyLinuxTools();
+    }
+#endif
     mua::ApplyGraphicsAdapter();
     mua::ApplyVsync();
   }
