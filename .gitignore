@@ -1,6 +1,9 @@
 # User-provided game data, ISOs and extracted files
 /game/
 
+# Player mods
+/mods/
+
 # Generated recompiled code and build output
 /generated/
 /build/

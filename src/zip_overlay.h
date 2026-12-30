@@ -6,11 +6,13 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
 // Replaces ZIP entries without touching the file: the original bytes up to the central directory, then the
-// replacements stored, a rewritten central directory and the original end record. The titles' minizip-style reader
+// replacements, a rewritten central directory and the original end record. The titles' minizip-style reader
 // checks each local header against its central record (method 0 or 8, CRC, sizes).
 namespace mua::zip {
 
@@ -54,6 +56,46 @@ bool SameName(std::string_view a, std::string_view b);
 const CentralEntry* Find(const Directory& directory, std::string_view name);
 
 std::optional<std::vector<uint8_t>> ReadEntry(const ReadAt& read, const CentralEntry& entry);
+
+// An entry's data as it goes into the archive: stored (method 0) or deflated (method 8).
+struct PackedData {
+  uint16_t method = 0;
+  uint32_t crc = 0;
+  uint32_t size = 0;
+  std::vector<uint8_t> data;
+};
+
+// `deflate` compresses quickly and falls back to stored when that isn't smaller.
+PackedData Pack(std::vector<uint8_t> data, bool deflate);
+
+// Writes the part of an overlay that follows the original bytes, in order, to `sink`. Every size and offset must stay
+// within the format's 32 bits, so Put and Finish fail rather than write an archive that cannot be read.
+class OverlayWriter {
+ public:
+  using Sink = std::function<bool(std::span<const uint8_t>)>;
+
+  OverlayWriter(const Directory& directory, Sink sink);
+
+  // Replaces the entry with this name, or adds one when the archive has none. Each name once.
+  bool Put(std::string_view name, const PackedData& packed);
+  bool Finish();
+
+  uint64_t tail_size() const { return tail_size_; }
+
+ private:
+  bool Write(std::span<const uint8_t> bytes);
+
+  const Directory& directory_;
+  Sink sink_;
+  std::vector<uint8_t> central_;
+  std::unordered_map<std::string, const CentralEntry*> entries_;  // by folded name
+  std::unordered_set<std::string> placed_;
+  size_t added_ = 0;
+  uint64_t tail_size_ = 0;
+};
+
+// The form names compare in: lower case with forward slashes.
+std::string FoldedName(std::string_view name);
 
 struct Replacement {
   std::string name;

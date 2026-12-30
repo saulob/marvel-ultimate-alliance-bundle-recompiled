@@ -14,7 +14,7 @@ namespace mua {
 
 enum class GameId { kMua1, kMua1Gold, kMua2 };
 
-enum class LauncherPage { kPlay, kDisplay, kGraphics, kGameplay, kCheats, kAchievements, kControls, kAbout };
+enum class LauncherPage { kPlay, kDisplay, kGraphics, kGameplay, kCheats, kMods, kAchievements, kControls, kAbout };
 
 using PageMask = uint32_t;
 
@@ -43,6 +43,9 @@ struct GameDefinition {
   std::string_view scene_profile;
   // The guest size of its 3D scene when that isn't the video mode's, which its own composite scales the scene to.
   WindowSize scene_size = {};
+  // Whether the game draws all of its picture at the size of its back buffer, so a 1920x1080 one is a sharper picture,
+  // and its text keeps its size there (MUA_GUEST_HAS_TEXT_SCALE).
+  bool native_1080p = false;
 
   bool HasPage(LauncherPage page) const { return (pages & PageBit(page)) != 0; }
 };

@@ -225,7 +225,7 @@ void TestSources() {
   CHECK(Has(hooks, "void mua_aspect_back_buffer(PPCRegister& width, PPCRegister& height)"));
   CHECK(Has(hooks, "void mua_aspect_display_aspect(PPCRegister& game_aspect)"));
   CHECK(Has(hooks, "mua::BackBufferWidthFor("));
-  CHECK(Has(hooks, "mua::UpscaledBackBuffer(canvas,"));
+  CHECK(Has(hooks, "mua::UpscaledBackBuffer(REXCVAR_GET(mua_native_1080p) ? mua::kNative1080p : canvas,"));
   CHECK(Has(hooks, "height.s64 = back_buffer.height;"));
   CHECK(Has(hooks, "if (width.s32 != mua::kHdBackBufferWidth || height.s32 != mua::kHdBackBufferHeight) {"));
   CHECK(Has(hooks, "mua::DisplayAspectFor("));

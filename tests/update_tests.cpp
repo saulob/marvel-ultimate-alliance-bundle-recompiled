@@ -881,6 +881,7 @@ void TestPaths() {
   CHECK(IsProtectedRelativePath("user_data/mua1_gold/game_settings.toml"));
   CHECK(IsProtectedRelativePath("user_data.migrating/mua1/saves/a.sav"));
   CHECK(IsProtectedRelativePath("logs/a.log"));
+  CHECK(IsProtectedRelativePath("mods/mua1-gold/Red suit/actors/0301.igb"));
   CHECK(IsProtectedRelativePath("cache/shaders/a.bin"));
   CHECK(IsProtectedRelativePath("settings.toml"));
   CHECK(IsProtectedRelativePath("settings.toml.bak"));

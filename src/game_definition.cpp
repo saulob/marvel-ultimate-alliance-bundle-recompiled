@@ -13,7 +13,8 @@ constexpr PageMask kInstallPages = PageBit(LauncherPage::kPlay) | PageBit(Launch
 
 constexpr PageMask kPlayablePages = kInstallPages | PageBit(LauncherPage::kDisplay) |
                                     PageBit(LauncherPage::kGraphics) | PageBit(LauncherPage::kGameplay) |
-                                    PageBit(LauncherPage::kAchievements) | PageBit(LauncherPage::kControls);
+                                    PageBit(LauncherPage::kMods) | PageBit(LauncherPage::kAchievements) |
+                                    PageBit(LauncherPage::kControls);
 
 constexpr PageMask kCheatPages = kPlayablePages | PageBit(LauncherPage::kCheats);
 
@@ -52,6 +53,7 @@ constexpr std::array kGames = {
         .upscalers = kAllUpscalers,
         // MUA1's scene, which its later Direct3D also draws over at 4x MSAA between the scene's resolves.
         .scene_profile = "mua1-gold",
+        .native_1080p = true,
     },
     GameDefinition{
         .id = GameId::kMua2,

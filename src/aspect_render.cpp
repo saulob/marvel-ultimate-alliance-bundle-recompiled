@@ -1,10 +1,14 @@
 #include <atomic>
+#include <bit>
 #include <cstdint>
 
+#include <rex/hook.h>
 #include <rex/logging.h>
 #include <rex/ppc.h>
 
 #include "aspect_ratio.h"
+#include "guest_map.h"
+#include "save_diagnostics.h"
 #include "settings.h"
 #include "upscaling.h"
 
@@ -16,7 +20,7 @@ mua::AspectRatio ConfiguredAspect() {
 }
 
 mua::WindowSize UpscaledBackBufferFor(mua::WindowSize canvas) {
-  return mua::UpscaledBackBuffer(canvas, mua::ActiveUpscaler(),
+  return mua::UpscaledBackBuffer(REXCVAR_GET(mua_native_1080p) ? mua::kNative1080p : canvas, mua::ActiveUpscaler(),
                                  mua::ParseUpscaleQuality(REXCVAR_GET(mua_upscale_quality)));
 }
 
@@ -74,3 +78,41 @@ void mua_aspect_display_aspect(PPCRegister& game_aspect) {
     REXLOG_INFO("Guest display aspect: {:.4f} ({})", display_aspect, mua::InfoFor(aspect).key);
   }
 }
+
+#if MUA_GUEST_HAS_TEXT_SCALE
+REX_EXTERN(MUA_GUEST_ORIGINAL(MUA_GUEST_TEXT_SCALE));
+
+// Stores what one back buffer pixel measures on the display's 512x384 canvas, which only the text code reads. Text is
+// placed on that canvas but its glyphs have a size in pixels, so in a back buffer of another size than the game's 720
+// lines it would come out smaller (1080p) or larger (FSR 1's reduced ones). Measured as if there were 720 lines, it
+// keeps its size.
+REX_HOOK_RAW(MUA_GUEST_TEXT_SCALE) {
+  constexpr uint32_t kBackBufferHeight = 488;
+  constexpr uint32_t kPixelWidth = 520;
+  constexpr uint32_t kPixelHeight = 524;
+  const uint32_t display = ctx.r3.u32;
+  MUA_GUEST_ORIGINAL(MUA_GUEST_TEXT_SCALE)(ctx, base);
+  const uint32_t height = mua::LoadBE32(base, display + kBackBufferHeight);
+  if (!g_back_buffer_upscaled || !height) {
+    return;
+  }
+  const float scale = float(height) / float(mua::kHdBackBufferHeight);
+  for (const uint32_t offset : {kPixelWidth, kPixelHeight}) {
+    const float pixel = std::bit_cast<float>(mua::LoadBE32(base, display + offset));
+    mua::StoreBE32(base, display + offset, std::bit_cast<uint32_t>(pixel * scale));
+  }
+  REXLOG_INFO("Guest text: drawn for {} lines in a back buffer of {}", mua::kHdBackBufferHeight, height);
+}
+
+REX_EXTERN(MUA_GUEST_ORIGINAL(MUA_GUEST_IS_HD_DISPLAY));
+
+// Whether the back buffer has at least 720 lines, or the title loads its small standard-definition fonts. FSR 1's
+// reduced back buffers stand for the HD picture they are scaled up to.
+REX_HOOK_RAW(MUA_GUEST_IS_HD_DISPLAY) {
+  if (g_back_buffer_upscaled) {
+    ctx.r3.u64 = 1;
+    return;
+  }
+  MUA_GUEST_ORIGINAL(MUA_GUEST_IS_HD_DISPLAY)(ctx, base);
+}
+#endif  // MUA_GUEST_HAS_TEXT_SCALE

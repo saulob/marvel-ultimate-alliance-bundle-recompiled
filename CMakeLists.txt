@@ -207,7 +207,11 @@ set(MUA_HOST_SOURCES
     src/launcher_achievements.cpp
     src/log_filter.cpp
     src/log_path.cpp
+    src/mod_archive.cpp
+    src/mod_plugins.cpp
+    src/mod_vfs.cpp
     src/modal_dialog.cpp
+    src/mods.cpp
     src/platform.cpp
     src/port_version.cpp
     src/recomp_image.cpp

@@ -249,6 +249,12 @@ struct RenderSizes {
   WindowSize native;    // the canvas at the Render resolution, what Upscaling Off draws
 };
 
+// The same for the 1080p Render resolution, which the game draws itself at 1x.
+inline RenderSizes Native1080pSizes(Upscaler upscaler, UpscaleQuality quality) {
+  const WindowSize back_buffer = UpscaledBackBuffer(kNative1080p, upscaler, quality);
+  return {back_buffer, back_buffer, kNative1080p};
+}
+
 inline RenderSizes RenderSizesFor(AspectRatio aspect, int render_scale, Upscaler upscaler, UpscaleQuality quality) {
   const int scale = render_scale < 1 ? 1 : render_scale;
   const WindowSize canvas = VideoModeSize(aspect);

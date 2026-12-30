@@ -319,8 +319,8 @@ void TestPlayablePages() {
   std::printf("every game offers the shared pages and the MUA titles offer Cheats\n");
   for (const GameDefinition& game : AllGames()) {
     for (const LauncherPage page : {LauncherPage::kPlay, LauncherPage::kDisplay, LauncherPage::kGraphics,
-                                    LauncherPage::kGameplay, LauncherPage::kAchievements, LauncherPage::kControls,
-                                    LauncherPage::kAbout}) {
+                                    LauncherPage::kGameplay, LauncherPage::kMods, LauncherPage::kAchievements,
+                                    LauncherPage::kControls, LauncherPage::kAbout}) {
       CHECK(game.HasPage(page));
     }
     const bool mua1_family = game.id == GameId::kMua1 || game.id == GameId::kMua1Gold || game.id == GameId::kMua2;

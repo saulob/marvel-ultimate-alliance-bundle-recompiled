@@ -50,6 +50,14 @@ To repair a game's files, use "Reinstall from package..." on the Play page.
 Your settings and saves are kept.
 
 
+MODS
+----
+Choose the game, open the Mods page and click "Install mod from ZIP...". Mods
+never change the game's own files, and each one can be turned off or removed
+there. Some mods run code of their own and start turned off: turn one on only
+if you trust where you got it. The "mods" folder is kept by updates.
+
+
 UPDATES
 -------
 The launcher checks the project's GitHub releases once per start. When a newer

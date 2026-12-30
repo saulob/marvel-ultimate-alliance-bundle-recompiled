@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <system_error>
+#include <vector>
 
 #include <rex/cvar.h>
 #include <rex/filesystem.h>
@@ -45,7 +46,10 @@
 #include "launcher.h"
 #include "log_filter.h"
 #include "log_path.h"
+#include "mod_plugins.h"
+#include "mod_vfs.h"
 #include "modal_dialog.h"
+#include "mods.h"
 #include "platform.h"
 #include "port_version.h"
 #include "recomp_image.h"
@@ -177,7 +181,11 @@ class MarvelUltimateAllianceApp : public rex::ReXApp {
       }
       mua::PrepareLauncherWindow();
     } else {
+      mua::ApplyNative1080p(game_settings_);
       mua::ApplyUpscaler(game_settings_);
+      mods_ = mua::mods::ListMods(mua::mods::ModsFolder(mua::PortFolder(), mua::Game(selected)),
+                                  game_settings_.Get(mua::mods::kSettingKey));
+      mua::mods::LoadPlugins(mods_);
     }
     game_settings_.MarkWindowCreated();
   }
@@ -196,6 +204,8 @@ class MarvelUltimateAllianceApp : public rex::ReXApp {
       }
       ActivateGame(selected);
       game_settings_.ApplyGameSettings();
+      // Again: the GPU plugin registers resolution_scale, with the saved value, only after OnPreSetup.
+      mua::ApplyNative1080p(game_settings_);
       mua::ApplyPlayerNames();
       mua::ApplyShaderWait();
       mua::ApplyMultisampling();
@@ -206,6 +216,8 @@ class MarvelUltimateAllianceApp : public rex::ReXApp {
       const rex::PathConfig routed = RoutedPaths(defaults, selected);
       mua::ApplyDlss(routed.cache_root);
       mua::ApplyFsr3();
+      mods_cache_ = routed.cache_root / "mods";
+      mods_data_ = routed.user_data_root / "mods";
       for (const mua::ShaderStorageRepair& repair : mua::RepairShaderStorage(routed.cache_root)) {
         REXLOG_WARN("Shader cache {}: dropped {} damaged record(s), kept {}", repair.file, repair.dropped, repair.kept);
       }
@@ -275,11 +287,17 @@ class MarvelUltimateAllianceApp : public rex::ReXApp {
 #if defined(_WIN32)
     REXLOG_INFO("Scheduling: {}", trg::TuneProcessScheduling());
 #endif
-    // The game volume is mounted and the title has not opened its archive yet.
+    // The game volume is mounted and the title has not opened its archive yet. Mods come first: HD Text rebuilds the
+    // atlases of whatever font a mod brings.
     if (const auto game = mua::GetRecompiledImage().game) {
-      mua::hd_text::InstallHdText(runtime()->file_system(), *game,
-                                  std::atoi(rex::cvar::GetFlagByName("resolution_scale").c_str()),
+      mua::mods::InstallMods(runtime()->file_system(), *game, game_data_root(), mods_cache_, mods_);
+      // 1080p is 1.5x: the 2x atlases.
+      const int text_scale =
+          REXCVAR_GET(mua_native_1080p) ? 2 : std::atoi(rex::cvar::GetFlagByName("resolution_scale").c_str());
+      mua::hd_text::InstallHdText(runtime()->file_system(), *game, text_scale,
                                   mua::hd_text::ParseSetting(rex::cvar::GetFlagByName(mua::hd_text::kSettingKey)));
+      mua::mods::StartPlugins({*game, runtime()->virtual_membase(), mua::GetRecompiledImage().info.func_mappings,
+                               mods_data_});
     }
     if (window()) {
       mua::CheckWindowDisplay(window()->GetNativeWindowHandle(), REXCVAR_GET(monitor));
@@ -498,6 +516,9 @@ class MarvelUltimateAllianceApp : public rex::ReXApp {
   std::filesystem::path games_root_;
   std::filesystem::path explicit_game_root_;
   std::filesystem::path shipped_config_;
+  std::vector<mua::mods::Mod> mods_;
+  std::filesystem::path mods_cache_;
+  std::filesystem::path mods_data_;
   mua::UserDataSelection user_data_;
   mua::AchievementsOverlay* achievements_ = nullptr;
 #if defined(MUA_RUNTIME_MUA1) || defined(MUA_RUNTIME_MUA1_GOLD) || defined(MUA_RUNTIME_MUA2)
