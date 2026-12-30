@@ -1,0 +1,37 @@
+Committing guest memory over its reservation checks that the whole range is mapped. msync(MS_ASYNC) asks the kernel
+directly instead of reading and parsing all of /proc/self/maps (about 700 lines while playing) for each allocation.
+
+diff --git a/src/core/memory_posix.cpp b/src/core/memory_posix.cpp
+index 327cbfc..9528608 100644
+--- a/src/core/memory_posix.cpp
++++ b/src/core/memory_posix.cpp
+@@ -200,25 +200,10 @@ static bool IsRangeFullyMapped(void* base_address, size_t length) {
+     return false;
+   }
+ 
+-  std::ifstream maps("/proc/self/maps");
+-  if (!maps.is_open())
+-    return false;
+-
+-  uintptr_t cursor = begin;
+-  std::string line;
+-  while (std::getline(maps, line)) {
+-    LinuxMapEntry e;
+-    if (!ParseProcMapsLine(line, e))
+-      continue;
+-    if (e.end <= cursor)
+-      continue;
+-    if (e.start > cursor)
+-      return false;  // gap found
+-    cursor = e.end;
+-    if (cursor >= end)
+-      return true;
+-  }
+-  return cursor >= end;
++  // msync fails with ENOMEM when any page of the range is unmapped, and MS_ASYNC writes nothing. Parsing
++  // /proc/self/maps answered the same at a cost that grows with the mappings of the process, on every guest commit.
++  const uintptr_t page_begin = begin & ~(uintptr_t(page_size()) - 1);
++  return msync(reinterpret_cast<void*>(page_begin), end - page_begin, MS_ASYNC) == 0;
+ }
+ 
+ // Convert /proc/self/maps permission chars to PageAccess

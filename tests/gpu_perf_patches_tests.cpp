@@ -766,6 +766,7 @@ void TestLinuxParityPatches() {
   for (const std::string& number : vulkan_halves) {
     CHECK(linux_only.contains(number));
   }
+  CHECK(linux_only.contains("0183"));
 
   auto patch = [&](const char* name) { return ReadFile((dir / name).string()); };
   const std::string wait = patch("0048-pipeline-wait.patch");
