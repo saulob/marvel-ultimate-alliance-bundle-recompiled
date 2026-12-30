@@ -59,8 +59,9 @@ Bytes ShaderRecord(std::uint32_t seed, std::uint32_t dwords, bool damaged = fals
   return record;
 }
 
-Bytes PipelineRecord(std::uint8_t seed, bool damaged = false) {
-  Bytes description(64, seed);
+// Descriptions are 64 bytes in Direct3D 12's files and 58 in Vulkan's.
+Bytes PipelineRecord(std::uint8_t seed, bool damaged = false, std::size_t size = 64) {
+  Bytes description(size, seed);
   Bytes record;
   Put64(record, XXH3_64bits(description.data(), description.size()) ^ (damaged ? 1 : 0));
   record.insert(record.end(), description.begin(), description.end());
@@ -92,10 +93,10 @@ Bytes ShaderHeader() {
   return header;
 }
 
-Bytes PipelineHeader() {
+Bytes PipelineHeader(std::uint32_t api = 0x54525844) {
   Bytes header;
   Put32(header, 0x53504558);
-  Put32(header, 0x54525844);
+  Put32(header, api);
   Put32(header, 1);
   return header;
 }
@@ -124,6 +125,28 @@ void TestPipelineFile() {
   CHECK(Read(file) == Join({PipelineHeader(), a, c}));
 }
 
+void TestVulkanPipelineFile() {
+  std::printf("Vulkan pipeline storage has shorter records: whole files are kept, damaged records dropped\n");
+  for (const std::uint32_t api : {0u, 1u}) {
+    const fs::path file = kRoot / "shaders" / "shareable" / (api ? "415607DA.fsi.vk.xpso" : "415607DA.fbo.vk.xpso");
+    const Bytes a = PipelineRecord(1, false, 58), b = PipelineRecord(2, true, 58), c = PipelineRecord(3, false, 58);
+    const Bytes whole = Join({PipelineHeader(api), a, c});
+    Write(file, whole);
+    CHECK(RepairShaderStorage(kRoot).empty());
+    CHECK(Read(file) == whole);
+    Write(file, Join({PipelineHeader(api), a, b, c, Bytes(10, 0xCD)}));
+    const std::vector<ShaderStorageRepair> repaired = RepairShaderStorage(kRoot);
+    CHECK(repaired.size() == 1);
+    CHECK(!repaired.empty() && repaired[0].dropped == 2 && repaired[0].kept == 2);
+    CHECK(Read(file) == whole);
+  }
+  const fs::path unknown = kRoot / "shaders" / "shareable" / "415607DA.other.xpso";
+  const Bytes data = Join({PipelineHeader(7), Bytes(100, 0x22)});
+  Write(unknown, data);
+  CHECK(RepairShaderStorage(kRoot).empty());
+  CHECK(Read(unknown) == data);
+}
+
 void TestUntouched() {
   std::printf("whole storage files and other files are left alone\n");
   const fs::path good = kRoot / "shaders" / "local" / "415607DA.xsh";
@@ -149,6 +172,7 @@ int main() {
   fs::remove_all(kRoot, ec);
   TestShaderFile();
   TestPipelineFile();
+  TestVulkanPipelineFile();
   TestUntouched();
   fs::remove_all(kRoot, ec);
   std::printf("%d checks, %d failures\n", g_checks, g_failures);
