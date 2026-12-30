@@ -204,6 +204,8 @@ class MarvelUltimateAllianceApp : public rex::ReXApp {
       }
       ActivateGame(selected);
       game_settings_.ApplyGameSettings();
+      // Again: the GPU plugin registers resolution_scale, with the saved value, only after OnPreSetup.
+      mua::ApplyNative1080p(game_settings_);
       mua::ApplyPlayerNames();
       mua::ApplyShaderWait();
       mua::ApplyMultisampling();

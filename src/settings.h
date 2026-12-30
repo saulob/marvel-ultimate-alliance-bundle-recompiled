@@ -84,6 +84,10 @@ void ApplyDynamicPageStreaming(std::optional<GameId> game);
 // The upscalers this runtime runs: FSR 1 needs a presenter whose present_effect accepts it.
 UpscalerMask RuntimeUpscalers();
 
+// The upscalers a game can use in this runtime. At the 1080p Render resolution only FSR 1: the scene upscalers know the
+// game's own picture and its multiples.
+UpscalerMask OfferedUpscalers(const GameDefinition& game, bool native_1080p);
+
 // The active game's Upscaling choice; Off for a choice that game doesn't offer, or before a game is active.
 Upscaler ActiveUpscaler();
 
@@ -91,7 +95,7 @@ Upscaler ActiveUpscaler();
 bool OffersNative1080p(const GameDefinition& game, AspectRatio aspect);
 
 // Settles mua_native_1080p for the game about to start: turned off where it doesn't apply, otherwise the game draws at
-// 1x without an upscaler. Call before ApplyUpscaler.
+// 1x. Call before ApplyUpscaler, and again once the GPU plugin has registered its cvars and ApplyGameSettings has run.
 void ApplyNative1080p(const GameSettings& settings);
 
 // Sets present_effect for the game's Upscaling choice. Call before the presenter is created

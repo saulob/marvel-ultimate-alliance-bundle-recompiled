@@ -663,9 +663,14 @@ UpscalerMask RuntimeUpscalers() {
   return upscalers;
 }
 
+UpscalerMask OfferedUpscalers(const GameDefinition& game, bool native_1080p) {
+  return game.upscalers & RuntimeUpscalers() & (native_1080p ? kFsr1Upscalers : ~UpscalerMask{0});
+}
+
 Upscaler ActiveUpscaler() {
   const GameDefinition* game = ActiveGame();
-  return game ? ParseUpscaler(REXCVAR_GET(mua_upscaler), game->upscalers & RuntimeUpscalers()) : Upscaler::kOff;
+  return game ? ParseUpscaler(REXCVAR_GET(mua_upscaler), OfferedUpscalers(*game, REXCVAR_GET(mua_native_1080p)))
+              : Upscaler::kOff;
 }
 
 bool OffersNative1080p(const GameDefinition& game, AspectRatio aspect) {
@@ -678,16 +683,13 @@ void ApplyNative1080p(const GameSettings& settings) {
   rex::cvar::SetFlagByName("mua_native_1080p", on ? "true" : "false");
   if (on) {
     rex::cvar::SetFlagByName("resolution_scale", "1");
-    rex::cvar::SetFlagByName("mua_upscaler", kUpscalerOff);
   }
 }
 
 void ApplyUpscaler(const GameSettings& settings) {
-  if (REXCVAR_GET(mua_native_1080p)) {
-    return;
-  }
-  const Upscaler upscaler = ParseUpscaler(settings.Get("mua_upscaler", kUpscalerOff),
-                                          Game(settings.SelectedGame()).upscalers & RuntimeUpscalers());
+  const Upscaler upscaler =
+      ParseUpscaler(settings.Get("mua_upscaler", kUpscalerOff),
+                    OfferedUpscalers(Game(settings.SelectedGame()), REXCVAR_GET(mua_native_1080p)));
   if (const auto effect = PresentEffectFor(upscaler); effect && rex::cvar::GetFlagByName("present_effect") != *effect) {
     rex::cvar::SetFlagByName("present_effect", *effect);
   }
@@ -771,7 +773,7 @@ void LogUpscaling() {
       RenderSizesFor(ParseAspectRatio(REXCVAR_GET(mua_aspect_ratio)),
                      std::atoi(rex::cvar::GetFlagByName("resolution_scale").c_str()), upscaler, quality);
   if (REXCVAR_GET(mua_native_1080p)) {
-    sizes = {kNative1080p, kNative1080p, kNative1080p};
+    sizes = Native1080pSizes(upscaler, quality);
   }
   const bool on = upscaler != Upscaler::kOff;
   const std::string input = upscaler == Upscaler::kDlss    ? "the 3D scene at NVIDIA's size (DLSS: Super Resolution line)"
@@ -836,15 +838,13 @@ void LogStartupDiagnostics(const GameSettings& settings, const MonitorInfo& disp
   const int scale = std::max(1, std::atoi(rex::cvar::GetFlagByName("resolution_scale").c_str()));
   const bool native_1080p = REXCVAR_GET(mua_native_1080p);
   const WindowSize render = native_1080p ? kNative1080p : RenderSize(aspect, scale);
-  const Upscaler upscaler =
-      native_1080p ? Upscaler::kOff
-                   : ParseUpscaler(settings.Get("mua_upscaler", kUpscalerOff),
-                                   Game(settings.SelectedGame()).upscalers & RuntimeUpscalers());
+  const Upscaler upscaler = ParseUpscaler(settings.Get("mua_upscaler", kUpscalerOff),
+                                          OfferedUpscalers(Game(settings.SelectedGame()), native_1080p));
   const UpscaleQuality quality =
       EffectiveQuality(upscaler, ParseUpscaleQuality(settings.Get("mua_upscale_quality", "native")));
   RenderSizes sizes = RenderSizesFor(aspect, scale, upscaler, quality);
   if (native_1080p) {
-    sizes = {kNative1080p, kNative1080p, kNative1080p};
+    sizes = Native1080pSizes(upscaler, quality);
   }
   const std::string selected_card = SelectedGraphicsCardLabel(settings);
   const bool selected_fullscreen = settings.GetBool("fullscreen", false);

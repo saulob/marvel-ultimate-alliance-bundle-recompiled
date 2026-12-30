@@ -271,13 +271,14 @@ const char* UpscalingHelp(UpscalerMask offered) {
 }
 
 // Each quality with the size the game draws at and the Render resolution the upscaler brings it to.
-std::vector<trg::Option> UpscaleQualityOptions(AspectRatio aspect, int render_scale) {
+std::vector<trg::Option> UpscaleQualityOptions(AspectRatio aspect, int render_scale, bool native_1080p) {
   std::vector<trg::Option> options;
   for (const UpscaleQualityInfo& info : kUpscaleQualities) {
     if (!OffersQuality(Upscaler::kFsr1, info.quality)) {
       continue;
     }
-    const RenderSizes sizes = RenderSizesFor(aspect, render_scale, Upscaler::kFsr1, info.quality);
+    const RenderSizes sizes = native_1080p ? Native1080pSizes(Upscaler::kFsr1, info.quality)
+                                           : RenderSizesFor(aspect, render_scale, Upscaler::kFsr1, info.quality);
     std::string label = std::string(info.label) + " \xE2\x80\x94 " + SizeText(sizes.internal);
     if (info.quality != UpscaleQuality::kNative) {
       label += " (game " + SizeText(sizes.guest) + ")";
@@ -1046,10 +1047,13 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
                "mua_graphics_adapter", value.c_str(), adapters);
     }
     RenderResolutionRow(ui);
-    if (Native1080pSelected()) {
-      ui.Info("Upscaling", "Not used at 1080p, which the game draws itself.");
-    } else if (UpscalingApplies()) {
+    if (UpscalingApplies()) {
+      const bool native_1080p = Native1080pSelected();
       UpscalerMask offered = Selected().game->upscalers;
+      if (native_1080p) {
+        offered &= kFsr1Upscalers;
+      }
+      const UpscalerMask upscalers = offered;
       std::string fsr1_unavailable;
       if ((offered & UpscalerBit(Upscaler::kFsr1)) && !(RuntimeUpscalers() & UpscalerBit(Upscaler::kFsr1))) {
         offered &= ~UpscalerBit(Upscaler::kFsr1);
@@ -1074,7 +1078,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
           settings_.Set("mua_upscaler", kUpscalerOff);
         }
       }
-      ui.Choice("Upscaling", UpscalingHelp(Selected().game->upscalers & kBackendUpscalers), "mua_upscaler",
+      ui.Choice("Upscaling", UpscalingHelp(upscalers & kBackendUpscalers), "mua_upscaler",
                 kUpscalerOff, UpscalerOptions(offered));
       if (!fsr1_unavailable.empty()) {
         ui.Info("AMD FSR 1", fsr1_unavailable.c_str());
@@ -1113,7 +1117,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
         const std::string help = std::string("How far below the Render resolution the game draws before ") + info.name +
                                  " scales it to the window. Lower is faster and softer, including the menus and HUD.";
         ui.Combo("Upscaling quality", help.c_str(), "mua_upscale_quality", "native",
-                 UpscaleQualityOptions(SelectedAspectRatio(), settings_.GetInt("resolution_scale", 1)));
+                 UpscaleQualityOptions(SelectedAspectRatio(), settings_.GetInt("resolution_scale", 1), native_1080p));
       }
     }
     ui.Choice("Anti-aliasing", "Smooths jagged edges after the frame is drawn. Extreme is softer but cleaner.",

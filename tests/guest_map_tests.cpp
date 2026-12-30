@@ -103,7 +103,7 @@ const std::set<std::string> kOptionalHooks = {
     "MUA_GUEST_ASSIGN_STRING", "MUA_GUEST_RELEASE_RESOURCE", "MUA_GUEST_APPEND_REF", "MUA_GUEST_FREE_STRING",
     "MUA_GUEST_STRING_PREPARE", "MUA_GUEST_STRING_INTERN", "MUA_GUEST_DESTROY_RESOURCE", "MUA_GUEST_RESIZE_ARRAY",
     "MUA_GUEST_ADD_REF_IF_ANY", "MUA_GUEST_SWAP_REF", "MUA_GUEST_HANDLE_MANAGER", "MUA_GUEST_RELEASE_HANDLE",
-    "MUA_GUEST_SEMAPHORE_WAIT"};
+    "MUA_GUEST_SEMAPHORE_WAIT", "MUA_GUEST_TEXT_SCALE", "MUA_GUEST_IS_HD_DISPLAY"};
 const std::set<std::string> kOptionalConstants = {
     "kIndirectTailTable",         "kInputUserSlotOffset",     "kMainMenuExitCommand",
     "kMainMenuVtable",            "kMainMenuLiveNameEntry",   "kEmptyString",
@@ -249,14 +249,17 @@ void TestMapsCarryTheSameHooks() {
                           "MATRIX_COPY|\\w+_STRING|\\w+_RESOURCE|APPEND_REF|RESIZE_ARRAY|STRING_\\w+)) ")
             .empty());
 
-  // Gold Edition carries every hook, constant and feature MUA1 has; only its indirect tail call table is its own.
+  // Gold Edition carries every hook, constant and feature MUA1 has; only its indirect tail call table and the
+  // text scale of its 1080p back buffer are its own.
   std::set<std::string> gold_hooks = Matches(gold_map, macros);
-  gold_hooks.erase("MUA_GUEST_INDIRECT_TAIL_CALL");
+  for (const char* own : {"MUA_GUEST_INDIRECT_TAIL_CALL", "MUA_GUEST_TEXT_SCALE", "MUA_GUEST_IS_HD_DISPLAY"}) {
+    gold_hooks.erase(own);
+  }
   CHECK(gold_hooks == Matches(mua1_map, macros));
   std::set<std::string> gold_constants = Matches(gold_map, constants);
   gold_constants.erase("kIndirectTailTable");
   CHECK(gold_constants == Matches(mua1_map, constants));
-  const char* const feature_values = R"(#define (MUA_GUEST_HAS_(?!INDIRECT_TAIL_CALLS)[A-Z_]+ [01]))";
+  const char* const feature_values = R"(#define (MUA_GUEST_HAS_(?!INDIRECT_TAIL_CALLS|TEXT_SCALE)[A-Z_]+ [01]))";
   CHECK(Matches(gold_map, feature_values) == Matches(mua1_map, feature_values));
 }
 

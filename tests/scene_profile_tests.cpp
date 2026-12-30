@@ -306,7 +306,9 @@ void TestApp() {
   CHECK(Has(settings, "NVIDIA DLSS: {}: {} requested | scene at NVIDIA's size -> output {} | scene profile {};"));
   // The upscaler of a game comes from its own list.
   CHECK(Has(settings,
-            "return game ? ParseUpscaler(REXCVAR_GET(mua_upscaler), game->upscalers & RuntimeUpscalers()) : Upscaler::kOff;"));
+            "return game ? ParseUpscaler(REXCVAR_GET(mua_upscaler), OfferedUpscalers(*game, "
+            "REXCVAR_GET(mua_native_1080p)))\n              : Upscaler::kOff;"));
+  CHECK(Has(settings, "return game.upscalers & RuntimeUpscalers() & (native_1080p ? kFsr1Upscalers : ~UpscalerMask{0});"));
   // The temporal output is the game's scene at the Render resolution: MUA 2's 1040x624 times the scale.
   CHECK(Has(settings, "return SceneCanvas(ParseAspectRatio(REXCVAR_GET(mua_aspect_ratio)), game.scene_size);"));
   CHECK(Count(settings, "TemporalOutputSize(game)") == 2);
@@ -319,7 +321,7 @@ void TestLauncher() {
   CHECK(Has(launcher, "UpscalerMask offered = Selected().game->upscalers;"));
   CHECK(Has(launcher, "if ((offered & UpscalerBit(Upscaler::kFsr3)) && !Fsr3().available) {"));
   CHECK(Has(launcher, "if ((offered & UpscalerBit(Upscaler::kDlss)) && !Dlss().available) {"));
-  CHECK(Has(launcher, "ui.Choice(\"Upscaling\", UpscalingHelp(Selected().game->upscalers & kBackendUpscalers), "
+  CHECK(Has(launcher, "ui.Choice(\"Upscaling\", UpscalingHelp(upscalers & kBackendUpscalers), "
                       "\"mua_upscaler\",\n                kUpscalerOff, UpscalerOptions(offered));"));
   // No game is named where the choices are made.
   const size_t begin = launcher.find("UpscalerMask offered = Selected().game->upscalers;");

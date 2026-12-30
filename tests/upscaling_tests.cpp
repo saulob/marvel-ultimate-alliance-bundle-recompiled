@@ -398,9 +398,25 @@ void TestFsr3Support() {
   CHECK(std::string_view(kFidelityFxSdkVersion) == "1.1.4");
 }
 
+// The 1080p Render resolution with FSR 1: Native only sharpens, the others draw below 1080p.
+void TestNative1080p() {
+  auto check = [](Upscaler upscaler, UpscaleQuality quality, WindowSize back_buffer) {
+    const RenderSizes sizes = Native1080pSizes(upscaler, quality);
+    CHECK(sizes.guest.width == back_buffer.width && sizes.guest.height == back_buffer.height);
+    CHECK(sizes.internal.width == back_buffer.width && sizes.internal.height == back_buffer.height);
+    CHECK(sizes.native.width == 1920 && sizes.native.height == 1080);
+  };
+  check(Upscaler::kOff, UpscaleQuality::kPerformance, {1920, 1080});
+  check(Upscaler::kFsr1, UpscaleQuality::kNative, {1920, 1080});
+  check(Upscaler::kFsr1, UpscaleQuality::kQuality, {1280, 720});
+  check(Upscaler::kFsr1, UpscaleQuality::kBalanced, {1136, 632});
+  check(Upscaler::kFsr1, UpscaleQuality::kPerformance, {960, 544});
+}
+
 }  // namespace
 
 int main() {
+  TestNative1080p();
   TestSixteenNine();
   TestQualitiesDiffer();
   TestAlignmentAndAspect();

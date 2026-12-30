@@ -402,9 +402,9 @@ void TestExplicitRoot() {
 }
 
 void TestNative1080p() {
-  // MUA2 draws its scene at a fixed size, so a larger back buffer only shrinks its text.
-  CHECK(mua::Game(mua::GameId::kMua1).native_1080p && mua::Game(mua::GameId::kMua1Gold).native_1080p);
-  CHECK(!mua::Game(mua::GameId::kMua2).native_1080p);
+  // MUA2 draws its scene at a fixed size, and in a larger back buffer the text of both others shrinks.
+  CHECK(mua::Game(mua::GameId::kMua1Gold).native_1080p);
+  CHECK(!mua::Game(mua::GameId::kMua1).native_1080p && !mua::Game(mua::GameId::kMua2).native_1080p);
 }
 
 }  // namespace

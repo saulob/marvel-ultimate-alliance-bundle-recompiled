@@ -35,7 +35,6 @@ constexpr std::array kGames = {
         .frame_policy = kMua1FramePolicy,
         .upscalers = kAllUpscalers,
         .scene_profile = "mua1",
-        .native_1080p = true,
     },
     GameDefinition{
         .id = GameId::kMua1Gold,
