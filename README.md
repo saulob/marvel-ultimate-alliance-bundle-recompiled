@@ -136,6 +136,8 @@ The selector under the header chooses the game, and the pages beside it belong t
 
 **Cheats** are saved per game and take effect the next time that game starts. Infinite Health and Infinite Energy keep every party hero at their own maximum; Coin Multiplier multiplies the coins the game awards (it is not offered for Marvel Ultimate Alliance 2); Turbo Attack repeats the basic attack while the attack button stays held. Press **F10** while playing to open the Cheats menu: what it changes applies to the current session only and is not saved, and it needs a keyboard (on Steam Deck, set cheats on the launcher's Cheats page).
 
+**GameMode** and **MangoHud** (Linux only, Off by default, on the Gameplay page) ask Feral GameMode for its performance settings and show the MangoHud overlay while a game runs. They use the copies installed on your system; see [docs/linux.md](docs/linux.md#gamemode-and-mangohud).
+
 **Player names** are shared by the three games: player N is the controller in port N. They only change the names the games show; profiles, saves and achievements stay where they are.
 
 ## Hotkeys

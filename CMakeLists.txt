@@ -205,6 +205,7 @@ set(MUA_HOST_SOURCES
     src/input_summary.cpp
     src/launcher.cpp
     src/launcher_achievements.cpp
+    src/linux_tools.cpp
     src/log_filter.cpp
     src/log_path.cpp
     src/modal_dialog.cpp

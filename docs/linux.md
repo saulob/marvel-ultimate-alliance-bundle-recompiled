@@ -81,6 +81,23 @@ When the Vulkan graphics system cannot start, the program opens a small launcher
 the selected game and its files; **Play** explains that a working Vulkan driver is needed and points at the `logs` folder
 next to the AppImage, and **Quit** closes it. It does not need zenity or any other helper.
 
+## GameMode and MangoHud
+
+The launcher's **Gameplay** page has two switches that exist only on Linux. Both are off by default, are shared by the
+three games and take effect the next time a game starts. The port does not ship either tool: install `gamemode` and
+`mangohud` from your distribution. A switch is greyed out while its tool is missing.
+
+- **GameMode** asks [Feral GameMode](https://github.com/FeralInteractive/gamemode) for its performance settings (CPU
+  governor, priorities and whatever `gamemode.ini` says) while the game runs. The GameMode daemon takes them back when the
+  game ends. `gamemoded -s` in a terminal shows whether it is active.
+- **MangoHud** shows the [MangoHud](https://github.com/flightlessmango/MangoHud) overlay in the game, not in the launcher.
+  What it shows comes from your own `MangoHud.conf`. **Right Shift+F12** shows or hides it unless you changed that key; with
+  `no_display` in the file it starts hidden.
+
+The wrappers are not needed: the game asks GameMode itself, and MangoHud is turned on through its Vulkan layer
+(`MANGOHUD=1`), so nothing is preloaded. Starting the port with `gamemoderun` or `mangohud` still works, and a `MANGOHUD`
+value you set yourself wins over the switch. The log says what was turned on: look for `GameMode:` and `MangoHud:`.
+
 ## Where things are
 
 | What | Where |

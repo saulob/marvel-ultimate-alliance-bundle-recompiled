@@ -33,6 +33,7 @@
 #include "graphics_adapters.h"
 #include "input_summary.h"
 #include "keybinds.h"
+#include "linux_tools.h"
 #include "multisampling.h"
 #include "path_utf8.h"
 #include "platform.h"
@@ -58,6 +59,10 @@ REXCVAR_DEFINE_BOOL(mua_show_render_resolution, false, "Marvel Ultimate Alliance
                     "Show the render resolution in the window title");
 REXCVAR_DEFINE_BOOL(mua_show_frame_counter, false, "Marvel Ultimate Alliance",
                     "Show the frame counter in the corner (F2 toggles it)");
+REXCVAR_DEFINE_BOOL(mua_gamemode, false, "Marvel Ultimate Alliance",
+                    "Ask Feral GameMode for its performance settings while a game runs (Linux, needs gamemode)");
+REXCVAR_DEFINE_BOOL(mua_mangohud, false, "Marvel Ultimate Alliance",
+                    "Show the MangoHud overlay in the games (Linux, needs mangohud)");
 REXCVAR_DEFINE_BOOL(mua_msaa_compatibility, false, "Marvel Ultimate Alliance",
                     "Draw the game's 2x MSAA render targets with 4x MSAA, for GPUs or drivers whose "
                     "native 2x MSAA misrenders (sets native_2x_msaa; unused with rasterizer-ordered views)");
@@ -138,6 +143,10 @@ std::vector<std::string> GameSettingKeys() {
       "mua_show_fps",
       "mua_show_render_resolution",
       "mua_show_frame_counter",
+#if defined(__linux__)
+      kGameModeSetting,
+      kMangoHudSetting,
+#endif
       "detailed_logging",
       "mnk_mode",
       "mua_cheat_health",

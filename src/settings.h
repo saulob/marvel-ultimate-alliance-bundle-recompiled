@@ -25,6 +25,8 @@ REXCVAR_DECLARE(int32_t, mua_frame_rate);
 REXCVAR_DECLARE(bool, mua_show_fps);
 REXCVAR_DECLARE(bool, mua_show_render_resolution);
 REXCVAR_DECLARE(bool, mua_show_frame_counter);
+REXCVAR_DECLARE(bool, mua_gamemode);
+REXCVAR_DECLARE(bool, mua_mangohud);
 REXCVAR_DECLARE(bool, mua_msaa_compatibility);
 REXCVAR_DECLARE(std::string, mua_aspect_ratio);
 REXCVAR_DECLARE(std::string, mua_upscaler);

@@ -94,6 +94,7 @@ mua_add_test(frame_pacing_tests headless SOURCES src/frame_wait.cpp
 mua_add_test(keyboard_tests headless)
 mua_add_test(cheat_session_tests headless)
 mua_add_test(relaunch_tests headless)
+mua_add_test(linux_tools_tests runtime SOURCES src/linux_tools.cpp LIBS rex::runtime ${CMAKE_DL_LIBS})
 mua_add_test(launcher_handoff_tests headless SOURCES src/game_definition.cpp src/game_profile.cpp)
 mua_add_test(lifecycle_tests headless)
 mua_add_test(window_host_tests headless)
